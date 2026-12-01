@@ -1,0 +1,396 @@
+/* ==========================================================================
+   PÁGINA DE PRUEBAS (/prueba/) — movimientos nuevos, solo se carga ahí.
+   Reglas del sistema: fondo/texto → --fondo/--tinta; bloque oscuro → --negro
+   fijo (la escena es siempre oscura); texto sobre foto → --crema.
+   Todo respeta reducir-movimiento (clase .lab-quieto) y degrada sin JS.
+   ========================================================================== */
+
+.lab { --nav-h: 70px; position: relative; overflow-x: clip; }
+
+.lab-chip {
+  position: fixed;
+  left: 12px;
+  bottom: 56px;
+  z-index: 60;
+  padding: 6px 10px;
+  background: var(--negro);
+  color: var(--crema);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.lab-titulo {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(28px, 5vw, 56px);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.lab-sub {
+  margin: 12px 0 0;
+  max-width: 52ch;
+  font-size: clamp(14px, 1.4vw, 17px);
+  line-height: 1.45;
+  opacity: 0.75;
+}
+
+/* ---- 1 · Escena 3D ----------------------------------------------------- */
+
+.escena-alto { position: relative; height: 420vh; }
+
+.escena {
+  --camn: 0;
+  --px: 0;
+  --py: 0;
+  position: sticky;
+  top: var(--nav-h);
+  height: calc(100svh - var(--nav-h));
+  overflow: hidden;
+  background: var(--negro);
+  color: var(--crema);
+  perspective: 900px;
+  perspective-origin: 50% 46%;
+}
+
+.mundo {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(var(--px) * 5deg)) rotateX(calc(var(--py) * -4deg));
+}
+
+.carta {
+  --d: calc(var(--zn) + var(--camn));
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--w) * 1vw);
+  aspect-ratio: 4 / 5;
+  margin: calc(var(--w) * -0.625vw) 0 0 calc(var(--w) * -0.5vw);
+  transform:
+    translate3d(calc(var(--x) * 1vw), calc(var(--y) * 1vh), calc(var(--d) * 1px))
+    rotateY(var(--ry)) rotateX(var(--rx)) rotateZ(var(--rz));
+  /* entra desde la niebla y se va al pasar junto a la cámara */
+  opacity: min(clamp(0, calc((var(--d) + 2700) / 900), 1), clamp(0, calc((360 - var(--d)) / 420), 1));
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.55);
+  background: #151515;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+.carta img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.escena-texto {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 2;
+}
+.escena-linea {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 0 24px;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(28px, 6.4vw, 92px);
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  color: var(--crema);
+  text-shadow: 0 2px 40px rgba(0, 0, 0, 0.8);
+  opacity: 0;
+}
+
+.escena-pista {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 2;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: var(--crema);
+}
+
+/* ---- 2 · La hoja que sube ---------------------------------------------- */
+
+.hoja {
+  position: relative;
+  z-index: 3;
+  margin-top: -100vh;
+  background: var(--fondo);
+  color: var(--tinta);
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 -30px 60px rgba(0, 0, 0, 0.35);
+}
+
+.frase { padding: clamp(110px, 20vh, 220px) clamp(20px, 6vw, 96px) clamp(60px, 12vh, 140px); }
+.frase-etiqueta {
+  display: block;
+  margin-bottom: 26px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: var(--rojo);
+}
+.frase-texto {
+  margin: 0;
+  max-width: 22ch;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: clamp(26px, 5.2vw, 70px);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+.frase-w { opacity: 0.16; transition: opacity 0.35s ease; }
+.frase-w.on { opacity: 1; }
+
+/* ---- 3 · Carrusel con hilo -------------------------------------------- */
+
+.cuerda { position: relative; height: var(--alto, 300vh); }
+.cuerda-pin {
+  position: sticky;
+  top: var(--nav-h);
+  height: calc(100svh - var(--nav-h));
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(20px, 5vh, 56px);
+}
+.cuerda-cab { padding: 0 clamp(20px, 6vw, 96px); }
+
+.cuerda-pista {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(36px, 7vw, 110px);
+  padding: 0 14vw 0 clamp(20px, 6vw, 96px);
+  width: max-content;
+  will-change: transform;
+  color: var(--tinta);
+}
+.cuerda-hilo { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.cuerda-hilo circle { fill: var(--tinta); }
+
+.cuerda-carta {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: clamp(230px, 27vw, 380px);
+  aspect-ratio: 3 / 4;
+  padding: clamp(18px, 2vw, 28px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 12px;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.22);
+  outline: 1px solid rgba(127, 127, 127, 0.35);
+  will-change: transform;
+}
+.tono-a { background: var(--crema); color: var(--negro); }
+.tono-b { background: var(--negro); color: var(--crema); }
+.tono-c { background: #E2DDD1; color: var(--negro); }
+.cuerda-n {
+  position: absolute;
+  left: clamp(18px, 2vw, 28px);
+  top: clamp(16px, 1.8vw, 24px);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--rojo);
+}
+.cuerda-t {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(22px, 2.6vw, 34px);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.cuerda-p { margin: 0; font-size: clamp(13px, 1.2vw, 15px); line-height: 1.45; opacity: 0.8; }
+
+/* ---- 4 · Pilas de fotos ------------------------------------------------ */
+
+.pilas { padding: clamp(80px, 14vh, 160px) 0 clamp(40px, 8vh, 100px); }
+.pilas-cab { padding: 0 clamp(20px, 6vw, 96px); margin-bottom: clamp(28px, 6vh, 64px); }
+
+.pilas-pista {
+  display: flex;
+  gap: clamp(32px, 6vw, 90px);
+  overflow-x: auto;
+  padding: 30px 40vw 60px clamp(20px, 6vw, 96px);
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.pilas-pista::-webkit-scrollbar { display: none; }
+
+.pila {
+  flex: none;
+  width: clamp(210px, 24vw, 340px);
+  scroll-snap-align: center;
+  color: var(--tinta);
+  text-decoration: none;
+  will-change: transform, opacity;
+}
+.pila-cuerpo { position: relative; aspect-ratio: 4 / 5; }
+.pila-capa, .pila-frente {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #1a1a1a;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.22);
+  border: 5px solid var(--crema);
+}
+.pila-capa-2 { transform: rotate(-5deg) translate(-9px, 6px); filter: brightness(0.82); }
+.pila-capa-1 { transform: rotate(3.5deg) translate(8px, 3px); filter: brightness(0.92); }
+.pila-frente { transition: transform 0.42s cubic-bezier(0.5, 0, 0.3, 1), opacity 0.42s ease; }
+.pila-frente.sale { transform: translate(34%, -6%) rotate(11deg); opacity: 0; }
+
+.pila-pie {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 22px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pila-cuenta { color: var(--rojo); flex: none; }
+
+/* ---- 5 · Encuadres a pantalla completa -------------------------------- */
+
+.pares { display: flex; flex-direction: column; gap: 6px; }
+.par {
+  --k: 0;
+  position: relative;
+  display: flex;
+  gap: 6px;
+  height: 100svh;
+  min-height: 460px;
+  overflow: hidden;
+}
+.par-foto:nth-of-type(1) { flex: var(--a) 1 0; }
+.par-foto:nth-of-type(2) { flex: var(--b) 1 0; }
+.par-foto { min-width: 0; min-height: 0; margin: 0; overflow: hidden; background: #111; clip-path: inset(0 0 0 0); }
+.par-foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: scale(calc(1.22 - var(--k) * 0.22)) translateY(calc((var(--k) - 0.5) * var(--dir) * 70px));
+  will-change: transform;
+}
+.par-pie {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 40px clamp(14px, 3vw, 36px) 18px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.6), transparent);
+  color: var(--crema);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+html.js .par:not(.visible) .par-foto { clip-path: inset(100% 0 0 0); }
+html.js .par .par-foto { transition: clip-path 1.1s cubic-bezier(0.7, 0, 0.2, 1); }
+html.js .par .par-foto + .par-foto { transition-delay: 0.18s; }
+
+/* ---- 6 · Mosaico de portadas ------------------------------------------ */
+
+.mosaico { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.mosaico-fila { display: flex; gap: 6px; height: 46vh; min-height: 260px; }
+.mosaico-tile { position: relative; overflow: hidden; background: #111; min-width: 0; }
+.mosaico-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.25, 1); }
+.mosaico-tile:hover img { transform: scale(1.05); }
+.mosaico-nombre {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 36px 16px 14px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.65), transparent);
+  color: var(--crema);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ---- 7 · Cierre -------------------------------------------------------- */
+
+.lab-cierre { padding: clamp(100px, 22vh, 240px) clamp(20px, 6vw, 96px); text-align: center; }
+.lab-cierre-t {
+  margin: 0 0 clamp(28px, 6vh, 56px);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(30px, 7vw, 96px);
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+}
+.lab-pastilla {
+  display: inline-block;
+  padding: clamp(14px, 2.4vh, 22px) clamp(28px, 5vw, 64px);
+  border-radius: 999px;
+  background: var(--tinta);
+  color: var(--fondo);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(18px, 2.4vw, 30px);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.25, 1), background 0.2s;
+}
+.lab-pastilla:hover { transform: scale(1.05); background: var(--rojo); color: var(--negro); }
+
+/* ---- Móvil ---------------------------------------------------------------- */
+
+@media (max-width: 720px) {
+  .lab-chip { bottom: 44px; }
+  .carta { width: calc(var(--w) * 2.3vw); margin: calc(var(--w) * -1.4375vw) 0 0 calc(var(--w) * -1.15vw); }
+  .par { flex-direction: column; height: 100svh; }
+  .par-foto img { transform: scale(calc(1.15 - var(--k) * 0.15)); }
+  .mosaico-fila { flex-wrap: wrap; height: auto; }
+  .mosaico-tile { flex: 1 1 calc(50% - 3px) !important; height: 38vh; }
+}
+
+/* ---- Quieto: sin movimiento o sin JS --------------------------------------
+   Todo en su sitio, sin escena fijada ni carrusel que se mueve con el scroll */
+.lab-quieto .escena-alto, html:not(.js) .escena-alto { height: auto; }
+.lab-quieto .escena, html:not(.js) .escena { position: relative; top: 0; height: auto; perspective: none; padding: 40px 0; }
+.lab-quieto .mundo, html:not(.js) .mundo {
+  position: relative; inset: auto; transform: none; display: flex; flex-wrap: wrap; gap: 10px; padding: 0 20px;
+}
+.lab-quieto .carta, html:not(.js) .carta {
+  position: static; margin: 0; width: clamp(110px, 20vw, 200px); transform: none; opacity: 1;
+}
+.lab-quieto .escena-texto, html:not(.js) .escena-texto { position: relative; margin-top: 36px; }
+.lab-quieto .escena-linea, html:not(.js) .escena-linea { grid-area: auto; opacity: 1; }
+.lab-quieto .escena-texto, html:not(.js) .escena-texto { display: block; }
+.lab-quieto .escena-pista, html:not(.js) .escena-pista { display: none; }
+.lab-quieto .hoja, html:not(.js) .hoja { margin-top: 0; }
+.lab-quieto .cuerda, html:not(.js) .cuerda { height: auto; }
+.lab-quieto .cuerda-pin, html:not(.js) .cuerda-pin { position: static; height: auto; overflow: visible; padding: 60px 0; }
+.lab-quieto .cuerda-pista, html:not(.js) .cuerda-pista { width: auto; overflow-x: auto; transform: none !important; padding-bottom: 24px; }
+.lab-quieto .cuerda-carta, html:not(.js) .cuerda-carta { transform: none !important; }
+.lab-quieto .cuerda-hilo, html:not(.js) .cuerda-hilo { display: none; }
+.lab-quieto .pila, html:not(.js) .pila { transform: none !important; opacity: 1 !important; }
+.lab-quieto .par-foto, html:not(.js) .par-foto { clip-path: none !important; transition: none !important; }
+.lab-quieto .par-foto img, html:not(.js) .par-foto img { transform: none !important; }
+.lab-quieto .frase-w, html:not(.js) .frase-w { opacity: 1; }

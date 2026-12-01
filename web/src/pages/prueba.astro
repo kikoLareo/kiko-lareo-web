@@ -1,0 +1,469 @@
+---
+// PÁGINA DE PRUEBAS (no enlazada, noindex, fuera del sitemap).
+// Aquí se ensayan los movimientos nuevos de la web con el contenido real
+// (proyectos, fotos y textos de siempre) ANTES de llevarlos a las páginas de
+// verdad. Referencia pedida por el dueño el 01/12/2026: escena 3D que se
+// atraviesa al hacer scroll, hoja que sube, carrusel de tarjetas con hilo,
+// pilas de fotos y encuadres a pantalla completa. Sin librerías.
+import { getCollection } from 'astro:content';
+import { proyectosVisibles } from '../lib/contenido';
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import { optim } from '../lib/imagen';
+import { tipoDe } from '../lib/tipos';
+import '../styles/prueba.css';
+
+const [ajustes] = await getCollection('paginas');
+const g = ajustes.data;
+const proyectos = await proyectosVisibles();
+
+/** Todas las fotos de un proyecto (portada primero), sin repetir ni vídeos. */
+const fotosDe = (p: (typeof proyectos)[number]): string[] => {
+  const d = p.data;
+  const lista = [
+    d.portada,
+    ...d.bloques.flatMap((b) => b.fotos),
+    ...d.galeria.filter((x) => x.imagen && !x.clip).map((x) => x.imagen),
+    ...d.fotos,
+  ].filter(Boolean) as string[];
+  return [...new Set(lista)];
+};
+
+// ---- 1. Escena 3D: portadas y otra foto de cada proyecto, a distintas profundidades
+const portadas = proyectos.filter((p) => p.data.portada);
+const candidatas = [
+  ...portadas.map((p) => ({ src: p.data.portada!, titulo: p.data.titulo })),
+  ...portadas
+    .map((p) => ({ src: fotosDe(p)[2] ?? fotosDe(p)[1], titulo: p.data.titulo }))
+    .filter((c) => c.src),
+];
+const vistas = new Set<string>();
+const cartas = candidatas
+  .filter((c) => (vistas.has(c.src) ? false : (vistas.add(c.src), true)))
+  .slice(0, 20)
+  .map((c, i) => {
+    const lado = i % 2 === 0 ? -1 : 1;
+    const z = -(260 + i * 135); // px de profundidad
+    // La perspectiva junta lo lejano hacia el centro; se compensa para que, al
+    // empezar, las fotos llenen la pantalla en vez de apretarse en medio.
+    const abre = (900 - z) / 900;
+    return {
+      ...c,
+      // Reparto fijo (no aleatorio): la escena se ve igual en cada compilación
+      x: Math.round(lado * (13 + ((i * 37) % 31)) * abre * 0.8), // vw desde el centro
+      y: Math.round((((i * 53) % 62) - 31) * abre * 0.72), // vh desde el centro
+      z,
+      ry: lado * -(8 + ((i * 11) % 24)),
+      rx: ((i * 7) % 17) - 8,
+      rz: ((i * 5) % 11) - 5,
+      w: 15 + ((i * 3) % 7), // ancho en vw
+    };
+  });
+
+// ---- 3. Pilas: un montón de fotos por proyecto
+const pilas = portadas
+  .map((p) => ({ p, fotos: fotosDe(p).slice(0, 8) }))
+  .filter((x) => x.fotos.length > 0)
+  .slice(0, 10);
+
+// ---- 4. Encuadres a pantalla completa: parejas de fotos de proyectos concretos
+const PARES: { id: string; a: number; b: number; ancho: [number, number] }[] = [
+  { id: 'auara-x-cero-de-costa', a: 0, b: 6, ancho: [62, 38] },
+  { id: 'nano-mz-en-filomatic', a: 4, b: 7, ancho: [38, 62] },
+  { id: 'bergantinos-sestao', a: 0, b: 3, ancho: [58, 42] },
+];
+const pares = PARES.map((cfg) => {
+  const p = proyectos.find((x) => x.id === cfg.id);
+  if (!p) return null;
+  const f = fotosDe(p);
+  const a = f[cfg.a] ?? f[0];
+  const b = f[cfg.b] ?? f[1] ?? f[0];
+  if (!a || !b) return null;
+  return { p, a, b, ancho: cfg.ancho };
+}).filter(Boolean) as { p: (typeof proyectos)[number]; a: string; b: string; ancho: [number, number] }[];
+
+// ---- 5. Mosaico de portadas
+const mosaico = portadas.slice(0, 6);
+const FILAS = [
+  [2, 3, 2.2],
+  [3, 2, 2.4],
+];
+
+// Frase de «Sobre mí» que se enciende palabra a palabra
+const frase = g.sobre_mi.parrafos[4] ?? g.sobre_mi.parrafos[1] ?? '';
+const [cierre1, cierre2] = g.cierre.split('\n');
+---
+
+<Base
+  title="Prueba de movimiento — Kiko Lareo"
+  description="Página de pruebas interna."
+  noindex
+>
+
+<script is:inline>
+  // Quien pidió reducir el movimiento ve la versión quieta, sin escenas ni carruseles fijados
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('lab-quieto');
+</script>
+
+<Nav />
+
+<main id="contenido" class="lab">
+
+  <div class="lab-chip" aria-hidden="true">PÁGINA DE PRUEBAS · SOLO LA CONOCES TÚ</div>
+
+  <!-- 1 · ESCENA 3D: las fotos flotan a distintas profundidades y la cámara las atraviesa -->
+  <div class="escena-alto" data-escena-alto>
+    <section class="escena" data-escena aria-label="Escena de fotos en 3D">
+      <div class="mundo">
+        {cartas.map((c, i) => (
+          <figure
+            class="carta"
+            style={`--x:${c.x};--y:${c.y};--zn:${c.z};--ry:${c.ry}deg;--rx:${c.rx}deg;--rz:${c.rz}deg;--w:${c.w}`}
+          >
+            <img
+              src={optim(c.src, 520)}
+              alt=""
+              loading={i < 8 ? 'eager' : 'lazy'}
+              decoding="async"
+              draggable="false"
+            />
+          </figure>
+        ))}
+      </div>
+      <div class="escena-texto">
+        <p class="escena-linea" data-linea>{g.manifiesto.antes}</p>
+        <p class="escena-linea" data-linea>{g.manifiesto.despues}</p>
+      </div>
+      <span class="escena-pista" data-pista-scroll aria-hidden="true">DESLIZA ↓</span>
+    </section>
+  </div>
+
+  <!-- 2 · LA HOJA QUE SUBE (cubre la escena) + frase que se enciende -->
+  <section class="hoja">
+    <div class="frase" data-frase>
+      <span class="frase-etiqueta">SOBRE MÍ</span>
+      <p class="frase-texto">
+        {frase.split(' ').map((w) => <span class="frase-w">{w} </span>)}
+      </p>
+    </div>
+
+    <!-- 3 · CARRUSEL DE TARJETAS CON HILO: el scroll vertical lo mueve de lado -->
+    <section class="cuerda" data-cuerda aria-label="Lo que aporto">
+      <div class="cuerda-pin">
+        <header class="cuerda-cab">
+          <h2 class="lab-titulo">LO QUE APORTO</h2>
+          {g.aportes_cierre && <p class="lab-sub">{g.aportes_cierre}</p>}
+        </header>
+        <div class="cuerda-pista" data-cuerda-pista>
+          <svg class="cuerda-hilo" aria-hidden="true" data-hilo></svg>
+          {g.aportes.map((a, i) => (
+            <article class={`cuerda-carta tono-${['a', 'b', 'c'][i % 3]}`} data-carta>
+              <span class="cuerda-n">{String(i + 1).padStart(2, '0')}</span>
+              <h3 class="cuerda-t">{a.titulo}</h3>
+              <p class="cuerda-p">{a.texto}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 · PILAS DE FOTOS: una por proyecto, con su contador y relieve según la distancia al centro -->
+    <section class="pilas" aria-label="Proyectos">
+      <header class="pilas-cab">
+        <h2 class="lab-titulo">TRABAJO</h2>
+        <p class="lab-sub">Una pila por proyecto. La del centro pasa las fotos sola; con el ratón encima, también.</p>
+      </header>
+      <div class="pilas-pista" data-pilas>
+        {pilas.map(({ p, fotos }) => (
+          <a
+            class="pila"
+            href={`/proyectos/${p.id}/`}
+            data-pila
+            data-fotos={JSON.stringify(fotos.map((f) => optim(f, 760)))}
+          >
+            <div class="pila-cuerpo">
+              <img class="pila-capa pila-capa-2" src={optim(fotos[2] ?? fotos[0], 760)} alt="" loading="lazy" decoding="async" />
+              <img class="pila-capa pila-capa-1" src={optim(fotos[1] ?? fotos[0], 760)} alt="" loading="lazy" decoding="async" />
+              <img class="pila-frente" src={optim(fotos[0], 760)} alt={p.data.titulo} loading="lazy" decoding="async" />
+            </div>
+            <span class="pila-pie">
+              <span class="pila-nombre">{p.data.titulo}</span>
+              <span class="pila-cuenta" data-cuenta>1/{fotos.length}</span>
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- 5 · ENCUADRES A PANTALLA COMPLETA: dos fotos de distinto ancho que llenan el cuadro -->
+    <section class="pares" aria-label="Fotos a pantalla completa">
+      {pares.map((x, i) => (
+        <div class="par" data-par style={`--a:${x.ancho[0]};--b:${x.ancho[1]}`}>
+          <figure class="par-foto" style="--dir:1">
+            <img src={optim(x.a, 1500)} alt={x.p.data.titulo} loading="lazy" decoding="async" />
+          </figure>
+          <figure class="par-foto" style="--dir:-1">
+            <img src={optim(x.b, 1500)} alt="" loading="lazy" decoding="async" />
+          </figure>
+          <a class="par-pie" href={`/proyectos/${x.p.id}/`}>
+            <span>{String(i + 1).padStart(2, '0')}</span>
+            <span>{x.p.data.titulo}</span>
+            <span>{tipoDe(x.p.data.tipo).corto} →</span>
+          </a>
+        </div>
+      ))}
+    </section>
+
+    <!-- 6 · MOSAICO DE PORTADAS con el nombre abajo a la izquierda -->
+    <section class="mosaico" aria-label="Portadas">
+      {FILAS.map((pesos, fi) => (
+        <div class="mosaico-fila">
+          {pesos.map((peso, ci) => {
+            const p = mosaico[fi * 3 + ci];
+            if (!p) return null;
+            return (
+              <a class="mosaico-tile" href={`/proyectos/${p.id}/`} style={`flex:${peso}`}>
+                <img src={optim(p.data.portada, 1000)} alt={p.data.titulo} loading="lazy" decoding="async" />
+                <span class="mosaico-nombre">{p.data.titulo} — {tipoDe(p.data.tipo).titulo}</span>
+              </a>
+            );
+          })}
+        </div>
+      ))}
+    </section>
+
+    <!-- 7 · CIERRE -->
+    <section class="lab-cierre">
+      <p class="lab-cierre-t">{cierre1}<br />{cierre2}</p>
+      <a class="lab-pastilla" href="/#contacto">ESCRÍBEME →</a>
+    </section>
+  </section>
+</main>
+
+<script>
+  // Todo el movimiento de la página va en UN solo bucle por fotograma (rAF), y solo
+  // trabaja con lo que está a la vista. Sin librerías.
+  const quieto = document.documentElement.classList.contains('lab-quieto');
+  const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const suave = (t: number) => t * t * (3 - 2 * t);
+  const NAV = () => (document.querySelector('.nav') as HTMLElement | null)?.offsetHeight ?? 70;
+
+  const alto = document.querySelector<HTMLElement>('[data-escena-alto]');
+  const escena = document.querySelector<HTMLElement>('[data-escena]');
+  const lineas = Array.from(document.querySelectorAll<HTMLElement>('[data-linea]'));
+  const pistaScroll = document.querySelector<HTMLElement>('[data-pista-scroll]');
+  const frase = document.querySelector<HTMLElement>('[data-frase]');
+  const palabras = Array.from(document.querySelectorAll<HTMLElement>('.frase-w'));
+  const cuerda = document.querySelector<HTMLElement>('[data-cuerda]');
+  const cuerdaPista = document.querySelector<HTMLElement>('[data-cuerda-pista]');
+  const cartasCuerda = Array.from(document.querySelectorAll<HTMLElement>('[data-carta]'));
+  const hilo = document.querySelector<SVGSVGElement>('[data-hilo]');
+  const pistaPilas = document.querySelector<HTMLElement>('[data-pilas]');
+  const pilas = Array.from(document.querySelectorAll<HTMLElement>('[data-pila]'));
+  const pares = Array.from(document.querySelectorAll<HTMLElement>('[data-par]'));
+
+  // ---------------- Cuerda: medidas y trazado del hilo ----------------
+  let totalCuerda = 0;
+  const medirCuerda = () => {
+    if (!cuerda || !cuerdaPista) return;
+    const vh = innerHeight - NAV();
+    totalCuerda = Math.max(0, cuerdaPista.scrollWidth - innerWidth);
+    cuerda.style.setProperty('--alto', `${totalCuerda + vh}px`);
+    if (!hilo) return;
+    const W = cuerdaPista.scrollWidth;
+    const H = cuerdaPista.offsetHeight;
+    hilo.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    hilo.setAttribute('width', String(W));
+    hilo.setAttribute('height', String(H));
+    let d = '';
+    let nudos = '';
+    const puntos = cartasCuerda.map((c) => ({
+      izq: c.offsetLeft,
+      der: c.offsetLeft + c.offsetWidth,
+      y: c.offsetTop + c.offsetHeight * 0.46,
+    }));
+    if (puntos.length) {
+      d += `M0 ${puntos[0].y + 40} C ${puntos[0].izq * 0.5} ${puntos[0].y + 90}, ${puntos[0].izq * 0.7} ${puntos[0].y + 10}, ${puntos[0].izq} ${puntos[0].y}`;
+      for (let i = 0; i < puntos.length - 1; i++) {
+        const a = puntos[i];
+        const b = puntos[i + 1];
+        const sep = b.izq - a.der;
+        d += ` M${a.der} ${a.y} C ${a.der + sep * 0.3} ${a.y + 70}, ${b.izq - sep * 0.3} ${b.y + 70}, ${b.izq} ${b.y}`;
+        nudos += `<circle cx="${a.der}" cy="${a.y}" r="4"/><circle cx="${b.izq}" cy="${b.y}" r="4"/>`;
+      }
+      const u = puntos[puntos.length - 1];
+      d += ` M${u.der} ${u.y} C ${u.der + 80} ${u.y + 60}, ${W - 120} ${u.y + 20}, ${W} ${u.y + 60}`;
+    }
+    hilo.innerHTML = `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>${nudos}`;
+  };
+
+  // ---------------- Parallax del puntero en la escena ----------------
+  let px = 0, py = 0, tx = 0, ty = 0;
+  if (escena && !quieto && matchMedia('(pointer: fine)').matches) {
+    escena.addEventListener('pointermove', (e) => {
+      const r = escena.getBoundingClientRect();
+      tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+      ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
+      pedir();
+    });
+    escena.addEventListener('pointerleave', () => { tx = 0; ty = 0; pedir(); });
+  }
+
+  // ---------------- Un fotograma ----------------
+  let vis = { escena: true, cuerda: false, pilas: false, pares: false };
+  const frame = () => {
+    pendiente = false;
+    const vw = innerWidth;
+    const vh = innerHeight;
+
+    // Escena 3D: la cámara avanza con el scroll
+    if (alto && escena && vis.escena) {
+      const top = alto.getBoundingClientRect().top;
+      const p = clamp(-top / (vh * 2.35));
+      escena.style.setProperty('--camn', String(Math.round(p * 3150)));
+      px += (tx - px) * 0.08;
+      py += (ty - py) * 0.08;
+      escena.style.setProperty('--px', px.toFixed(3));
+      escena.style.setProperty('--py', py.toFixed(3));
+      // Las dos frases entran y salen en su tramo
+      const tramos: [number, number][] = [[0.1, 0.46], [0.5, 0.92]];
+      lineas.forEach((l, i) => {
+        const [a, b] = tramos[i] ?? [0, 1];
+        const t = clamp((p - a) / (b - a));
+        const o = t < 0.22 ? suave(t / 0.22) : t > 0.78 ? suave((1 - t) / 0.22) : 1;
+        l.style.opacity = o.toFixed(3);
+        l.style.transform = `translate3d(0, ${((1 - o) * 24).toFixed(1)}px, 0)`;
+      });
+      if (pistaScroll) pistaScroll.style.opacity = String(clamp(1 - p * 14));
+    }
+
+    // Frase que se enciende palabra a palabra
+    if (frase && palabras.length) {
+      const r = frase.getBoundingClientRect();
+      const t = clamp((vh * 0.92 - r.top) / (vh * 0.62));
+      const n = Math.round(t * palabras.length);
+      palabras.forEach((w, i) => w.classList.toggle('on', i < n));
+    }
+
+    // Carrusel con hilo
+    if (cuerda && cuerdaPista && vis.cuerda) {
+      const r = cuerda.getBoundingClientRect();
+      const p = totalCuerda ? clamp(-(r.top - NAV()) / totalCuerda) : 0;
+      const x = -p * totalCuerda;
+      cuerdaPista.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+      cartasCuerda.forEach((c, i) => {
+        const cx = c.offsetLeft + c.offsetWidth / 2 + x;
+        const u = (cx - vw / 2) / (vw * 0.5);
+        const a = Math.abs(u);
+        const base = i % 2 ? 2.2 : -2.2;
+        c.style.transform =
+          `perspective(1300px) rotateY(${(-u * 24).toFixed(2)}deg) translateZ(${(-a * 110).toFixed(1)}px) ` +
+          `rotateZ(${(base + -u * 2).toFixed(2)}deg) scale(${(1 - Math.min(a, 1.4) * 0.06).toFixed(3)})`;
+      });
+    }
+
+    // Pilas: relieve según la distancia al centro
+    if (pistaPilas && vis.pilas) {
+      pilas.forEach((p) => {
+        const r = p.getBoundingClientRect();
+        const u = (r.left + r.width / 2 - vw / 2) / (vw * 0.5);
+        const a = Math.abs(u);
+        p.style.transform =
+          `perspective(1200px) rotateY(${(-u * 20).toFixed(2)}deg) translateZ(${(-a * 90).toFixed(1)}px) scale(${(1 - Math.min(a, 1.3) * 0.07).toFixed(3)})`;
+        p.style.opacity = String(1 - Math.min(a, 1.2) * 0.32);
+        p.classList.toggle('centro', a < 0.22);
+      });
+    }
+
+    // Encuadres: la foto se "asienta" (de más grande a su tamaño) mientras se cruza
+    if (vis.pares) {
+      pares.forEach((par) => {
+        const r = par.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > vh) return;
+        par.style.setProperty('--k', clamp((vh - r.top) / (vh + r.height)).toFixed(3));
+      });
+    }
+
+    if (Math.abs(tx - px) > 0.002 || Math.abs(ty - py) > 0.002) pedir();
+  };
+
+  let pendiente = false;
+  function pedir() {
+    if (pendiente || quieto) return;
+    pendiente = true;
+    requestAnimationFrame(frame);
+  }
+
+  if (!quieto) {
+    // Qué secciones están a la vista (para no trabajar de más)
+    const ver = (el: Element | null, clave: keyof typeof vis) => {
+      if (!el) return;
+      new IntersectionObserver(
+        (es) => { vis[clave] = es.some((e) => e.isIntersecting); pedir(); },
+        { rootMargin: '25% 0px 25% 0px' }
+      ).observe(el);
+    };
+    ver(alto, 'escena');
+    ver(cuerda, 'cuerda');
+    ver(pistaPilas, 'pilas');
+    pares.forEach((p) => ver(p, 'pares'));
+
+    // Encuadres: aparecen con un recorte desde abajo
+    const ojo = new IntersectionObserver(
+      (es) => es.forEach((e) => { if (e.isIntersecting) { (e.target as HTMLElement).classList.add('visible'); ojo.unobserve(e.target); } }),
+      { threshold: 0.25 }
+    );
+    pares.forEach((p) => ojo.observe(p));
+
+    addEventListener('scroll', pedir, { passive: true });
+    pistaPilas?.addEventListener('scroll', pedir, { passive: true });
+    addEventListener('resize', () => { medirCuerda(); pedir(); }, { passive: true });
+    addEventListener('load', () => { medirCuerda(); pedir(); });
+    medirCuerda();
+    pedir();
+  } else {
+    palabras.forEach((w) => w.classList.add('on'));
+    pares.forEach((p) => p.classList.add('visible'));
+  }
+
+  // ---------------- Pilas: pasar las fotos ----------------
+  pilas.forEach((pila) => {
+    const fotos: string[] = JSON.parse(pila.dataset.fotos ?? '[]');
+    const n = fotos.length;
+    if (n < 2) return;
+    const frente = pila.querySelector<HTMLImageElement>('.pila-frente')!;
+    const c1 = pila.querySelector<HTMLImageElement>('.pila-capa-1')!;
+    const c2 = pila.querySelector<HTMLImageElement>('.pila-capa-2')!;
+    const cuenta = pila.querySelector<HTMLElement>('[data-cuenta]')!;
+    let k = 0;
+    let ocupada = false;
+    const siguiente = () => {
+      if (ocupada) return;
+      ocupada = true;
+      frente.classList.add('sale');
+      setTimeout(() => {
+        k = (k + 1) % n;
+        frente.src = fotos[k];
+        c1.src = fotos[(k + 1) % n];
+        c2.src = fotos[(k + 2) % n];
+        cuenta.textContent = `${k + 1}/${n}`;
+        frente.classList.remove('sale');
+        ocupada = false;
+      }, 420);
+    };
+    if (quieto) return;
+    let auto = 0;
+    let hover = 0;
+    // la pila del centro pasa sola, despacio
+    auto = window.setInterval(() => { if (pila.classList.contains('centro') && !document.hidden) siguiente(); }, 2600);
+    pila.addEventListener('pointerenter', (e) => {
+      if ((e as PointerEvent).pointerType !== 'mouse') return;
+      siguiente();
+      hover = window.setInterval(siguiente, 1100);
+    });
+    pila.addEventListener('pointerleave', () => clearInterval(hover));
+    void auto;
+  });
+</script>
+
+</Base>
