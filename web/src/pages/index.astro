@@ -108,16 +108,6 @@ const aportes = g.aportes.map((a, i) => {
   return { ...a, foto: null as string | null, de: undefined as string | undefined };
 });
 
-// ---- 5. Encuadres a pantalla completa: parejas de fotos de proyectos concretos (sirven las verticales)
-const ANCHOS: [number, number][] = [[62, 38], [38, 62], [58, 42]];
-const pares: { p: (typeof proyectos)[number]; a: string; b: string; ancho: [number, number] }[] = [];
-for (const p of recientes) {
-  if (pares.length >= 3) break;
-  const a = tomar(p, ['vert', 'cuad', 'ap']);
-  const b = tomar(p, ['vert', 'cuad', 'ap']);
-  if (a && b) pares.push({ p, a, b, ancho: ANCHOS[pares.length] });
-}
-
 // ---- 6. «Mis últimos proyectos»: las portadas de los 6 trabajos más recientes (sus caras), en dos filas
 // de pesos distintos (nunca dos celdas iguales seguidas). Va ANTES de las categorías.
 const N_ULTIMOS = 6;
@@ -276,25 +266,6 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   ))}
   </>
   )}
-
-  <!-- 5 · ENCUADRES A PANTALLA COMPLETA -->
-  <section class="pares" aria-label="Fotos a pantalla completa">
-    {pares.map((x, i) => (
-      <div class="par" data-par style={`--a:${x.ancho[0]};--b:${x.ancho[1]}`}>
-        <figure class="par-foto" style="--dir:1">
-          <img src={optim(x.a, 1500)} alt={x.p.data.titulo} loading="lazy" decoding="async" />
-        </figure>
-        <figure class="par-foto" style="--dir:-1">
-          <img src={optim(x.b, 1500)} alt="" loading="lazy" decoding="async" />
-        </figure>
-        <a class="par-pie" href={`/proyectos/${x.p.id}/`}>
-          <span>{String(i + 1).padStart(2, '0')}</span>
-          <span>{x.p.data.titulo}</span>
-          <span>{tipoDe(x.p.data.tipo).corto} →</span>
-        </a>
-      </div>
-    ))}
-  </section>
 
   </div>
 
@@ -596,7 +567,6 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   const cuerda = document.querySelector<HTMLElement>('[data-cuerda]');
   const cuerdaPista = document.querySelector<HTMLElement>('[data-cuerda-pista]');
   const cartasCuerda = Array.from(document.querySelectorAll<HTMLElement>('[data-carta]'));
-  const pares = Array.from(document.querySelectorAll<HTMLElement>('[data-par]'));
 
   // Se mide cuánto hay que recorrer de lado y se reserva esa altura para el scroll vertical
   let totalCuerda = 0;
@@ -673,11 +643,6 @@ const [cierre1, cierre2] = g.cierre.split('\n');
       ).observe(el);
     };
     ver(cuerda, 'cuerda');
-    const ojoPares = new IntersectionObserver(
-      (es) => es.forEach((e) => { if (e.isIntersecting) { (e.target as HTMLElement).classList.add('visible'); ojoPares.unobserve(e.target); } }),
-      { threshold: 0.25 }
-    );
-    pares.forEach((p) => ojoPares.observe(p));
     const proceso = document.querySelector<HTMLElement>('[data-proceso]');
     if (proceso) {
       new IntersectionObserver(
@@ -696,7 +661,6 @@ const [cierre1, cierre2] = g.cierre.split('\n');
     pedir();
   } else {
     palabras.forEach((w) => w.classList.add('on'));
-    pares.forEach((p) => p.classList.add('visible'));
     document.querySelector('[data-proceso]')?.classList.add('visible');
   }
 </script>
