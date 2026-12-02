@@ -1,0 +1,126 @@
+/* Prueba de «Todo el trabajo» (02/12/2026): lista con foto que sigue al cursor + vista de fotos desencajada.
+   Reglas de peso de /prueba/: sin sombras grandes, sin backdrop-filter, solo transform/opacity en movimiento. */
+
+.tw { padding: clamp(96px, 14vh, 150px) 0 clamp(60px, 10vh, 120px); }
+.tw-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 0 clamp(20px, 5vw, 64px) clamp(18px, 3vh, 30px);
+}
+.tw-num { font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; color: var(--rojo); }
+.tw-titulo {
+  margin: 6px 0 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(34px, 6vw, 84px);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  color: var(--tinta);
+}
+.tw-vista { display: inline-flex; border: 1px solid var(--tinta); }
+.tw-vista button {
+  padding: 12px 18px;
+  background: transparent;
+  color: var(--tinta);
+  border: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s;
+}
+.tw-vista button.activo { background: var(--tinta); color: var(--fondo); }
+
+.tw-filtros { padding: 0 clamp(0px, 0vw, 0px); }
+.tw-mas i { font-style: normal; margin-left: 6px; color: var(--rojo); }
+.tw-mas.con-filtro::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 50%; background: var(--rojo); vertical-align: middle; }
+.tw-mas-panel[hidden] { display: none; }
+.tw-mas-panel { padding-top: 4px; }
+
+/* ---- Vista LISTA ---------------------------------------------------------- */
+.tl[hidden], .tf[hidden], .tw-vacio[hidden], .tl-item[hidden], .tf-item[hidden] { display: none; }
+.tl { list-style: none; margin: clamp(10px, 2vh, 24px) 0 0; padding: 0; border-top: 1px solid color-mix(in srgb, var(--tinta) 22%, transparent); }
+.tl-item { border-bottom: 1px solid color-mix(in srgb, var(--tinta) 22%, transparent); }
+.tl-fila {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) minmax(0, 0.42fr) 150px 100px;
+  gap: 20px;
+  align-items: baseline;
+  padding: clamp(16px, 2.6vh, 26px) clamp(20px, 5vw, 64px);
+  color: var(--tinta);
+  text-decoration: none;
+  transition: opacity 0.2s, padding 0.25s cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+.tl-cod, .tl-cli, .tl-tipo, .tl-fecha { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.62; }
+.tl-cod { color: var(--rojo); opacity: 1; }
+.tl-nombre {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(24px, 3.5vw, 52px);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;          /* los títulos largos se parten, no se cortan */
+}
+.tl-fecha { text-align: right; }
+.tl-mini { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .tl:hover .tl-fila { opacity: 0.32; }
+  .tl .tl-fila:hover, .tl .tl-fila:focus-visible { opacity: 1; padding-left: clamp(30px, 6vw, 84px); }
+}
+.tl-fila:focus-visible { outline: 2px solid var(--rojo); outline-offset: -2px; }
+
+/* la foto que sigue al cursor */
+.tl-prev {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  pointer-events: none;
+  overflow: hidden;
+  background: #111;
+  opacity: 0;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.28);
+  will-change: transform;
+  transition: opacity 0.16s;
+}
+.tl-prev.on { opacity: 1; }
+.tl-prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
+@media (hover: none), (pointer: coarse) { .tl-prev { display: none; } }
+
+/* ---- Vista FOTOS: columnas con alturas distintas y la del medio desplazada ---- */
+.tf { columns: 3; column-gap: 10px; padding: clamp(14px, 3vh, 30px) clamp(20px, 5vw, 64px) 0; }
+.tf-item { display: block; break-inside: avoid; margin-bottom: 26px; color: var(--tinta); text-decoration: none; }
+.tf-foto { display: block; overflow: hidden; background: var(--slot-bg, #1a1a1a); }
+.tf-foto img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.25, 1); }
+.tf-item:hover .tf-foto img { transform: scale(1.04); }
+.tf-pie { display: block; padding-top: 10px; }
+.tf-pie b { display: block; font-family: var(--display); font-weight: 600; font-size: 17px; letter-spacing: -0.01em; text-transform: uppercase; }
+.tf-pie span { display: block; margin-top: 4px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.62; }
+.tw-vacio { padding: 40px clamp(20px, 5vw, 64px); font-family: var(--mono); font-size: 13px; }
+
+@media (max-width: 900px) {
+  .tf { columns: 2; column-gap: 8px; }
+  /* en el móvil no hay ratón: cada fila lleva su foto pequeña al lado */
+  .tl-fila {
+    grid-template-columns: minmax(0, 1fr) 84px;
+    grid-template-areas: 'cod mini' 'nombre mini' 'cli mini' 'tipo mini' 'fecha mini';
+    gap: 4px 16px;
+    align-items: start;
+  }
+  .tl-cod { grid-area: cod; }
+  .tl-nombre { grid-area: nombre; font-size: clamp(22px, 6.4vw, 32px); }
+  .tl-cli { grid-area: cli; }
+  .tl-tipo { grid-area: tipo; }
+  .tl-fecha { grid-area: fecha; text-align: left; }
+  .tl-mini { grid-area: mini; display: block; width: 84px; height: 112px; object-fit: cover; align-self: center; }
+}
+@media (max-width: 520px) {
+  .tw-vista { width: 100%; }
+  .tw-vista button { flex: 1; }
+}
