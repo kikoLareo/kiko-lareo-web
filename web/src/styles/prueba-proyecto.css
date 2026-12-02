@@ -1,0 +1,119 @@
+/* Prueba de FICHA de proyecto (02/12/2026). Mismas reglas de peso que /prueba/: sombras pequeñas,
+   sin backdrop-filter, solo transform/opacity en lo que se mueve. */
+
+/* La barra de progreso de abajo se sustituye por la píldora */
+.pp .progreso { display: none; }
+
+/* 1 · Cabecera a pantalla completa (el encuadre de cada proyecto decide qué parte se ve) */
+.pp .pp-hero { height: 100svh; min-height: 520px; }
+.pp .pp-hero::after {   /* velo suave abajo, para que el título se lea sobre cualquier foto */
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 38%;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.5), transparent);
+  pointer-events: none;
+}
+.pp .project-hero-title { z-index: 2; font-size: clamp(30px, 6vw, 84px); padding: 32px clamp(20px, 5vw, 64px) clamp(84px, 13vh, 120px); }
+.pp .project-hero-code { top: 84px; left: clamp(16px, 3vw, 40px); z-index: 2; }
+.pp-bajar {
+  position: absolute;
+  right: clamp(20px, 5vw, 64px);
+  bottom: clamp(84px, 13vh, 120px);
+  z-index: 3;
+  width: 48px; height: 48px;
+  display: grid; place-items: center;
+  border: 1px solid var(--crema);
+  border-radius: 50%;
+  color: var(--crema);
+  text-decoration: none;
+  font-family: var(--mono);
+  transition: background 0.2s, color 0.2s;
+}
+.pp-bajar:hover { background: var(--crema); color: var(--negro); }
+@media (prefers-reduced-motion: no-preference) {
+  .pp-bajar span { animation: pp-baja 1.8s ease-in-out infinite; }
+}
+@keyframes pp-baja { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
+@media (max-width: 700px) {
+  .pp .pp-hero { height: 86svh; min-height: 420px; }
+  .pp-bajar { display: none; }
+}
+
+/* 4 · Siguiente proyecto: grande, con su foto */
+.pp-siguiente {
+  position: relative;
+  display: block;
+  height: min(78svh, 760px);
+  min-height: 360px;
+  overflow: hidden;
+  color: var(--crema);
+  text-decoration: none;
+  background: #111;
+}
+.pp-siguiente img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s cubic-bezier(0.2, 0.8, 0.25, 1); }
+.pp-siguiente:hover img { transform: scale(1.04); }
+.pp-sig-velo { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.12) 60%); }
+.pp-sig-texto { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 10px; padding: clamp(24px, 5vw, 64px); }
+.pp-sig-label, .pp-sig-meta { font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+.pp-sig-label { color: var(--crema); opacity: 0.8; }
+.pp-sig-titulo { font-family: var(--display); font-weight: 600; font-size: clamp(30px, 6.4vw, 92px); line-height: 0.98; letter-spacing: -0.03em; }
+.pp-sig-titulo i { font-style: normal; color: var(--rojo); display: inline-block; transition: transform 0.25s; }
+.pp-siguiente:hover .pp-sig-titulo i { transform: translateX(8px); }
+
+/* 3 · Píldora inferior: ‹ proyecto actual › con lo leído dentro */
+.pp-pildora {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  z-index: 40;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--fondo);
+  color: var(--tinta);
+  border: 1px solid color-mix(in srgb, var(--tinta) 28%, transparent);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.16);
+  transition: opacity 0.25s, translate 0.25s;
+}
+.pp-pildora.oculta { opacity: 0; translate: 0 24px; pointer-events: none; }
+.pp-flecha {
+  display: grid; place-items: center;
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  color: var(--tinta);
+  text-decoration: none;
+  font-size: 22px;
+  line-height: 1;
+  transition: background 0.18s, color 0.18s;
+}
+.pp-flecha:hover, .pp-flecha:focus-visible { background: var(--tinta); color: var(--fondo); }
+.pp-actual {
+  min-width: 0;
+  padding: 0 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pp-actual b { color: var(--rojo); font-weight: 600; margin-right: 6px; }
+.pp-relleno {
+  position: absolute;
+  left: 18px; right: 18px; bottom: 3px;
+  height: 2px;
+  background: var(--rojo);
+  transform: scaleX(0);
+  transform-origin: left;
+  will-change: transform;
+}
+@media (max-width: 520px) { .pp-actual { max-width: 46vw; } }
+.footer-proyecto { padding-bottom: 24px; }
