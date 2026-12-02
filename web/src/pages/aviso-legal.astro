@@ -1,7 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import Nav from '../components/Nav.astro';
+import NavWeb from '../components/NavWeb.astro';
 
 const [ajustes] = await getCollection('paginas');
 const g = ajustes.data;
@@ -15,7 +15,7 @@ const web = 'kikolareo.com';
   noindex
 >
 
-<Nav variante="subpagina" etiqueta="AVISO LEGAL" />
+<NavWeb variante="subpagina" />
 
 <main id="contenido" class="legal">
   <h1>Aviso legal</h1>

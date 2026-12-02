@@ -1,0 +1,43 @@
+---
+// Menú de TODA la web (desde el 02/12/2026): la píldora flotante centrada de `Nav` con sus accesos
+// rápidos y el submenú de categorías bajo «Trabajo». Lo usan todas las páginas; las copias antiguas
+// (portada-anterior, web/respaldo) siguen con `Nav` a secas.
+//   · En la portada los accesos son anclas de la misma página (con marca de la sección actual).
+//   · En el resto de páginas llevan a la portada con su ancla, y las categorías a su página.
+import Nav from './Nav.astro';
+import { proyectosVisibles } from '../lib/contenido';
+import { CATEGORIAS } from '../lib/categorias';
+
+interface Props { variante?: 'portada' | 'subpagina' }
+const { variante = 'subpagina' } = Astro.props;
+
+const proyectos = await proyectosVisibles();
+const cats = CATEGORIAS
+  .map((c) => ({ c, n: proyectos.filter((p) => p.data.categoria === c.id).length }))
+  .filter((x) => x.n > 0);
+
+const enPortada = variante === 'portada';
+const raiz = enPortada ? '' : '/';
+const enlaces = [
+  {
+    num: '01',
+    texto: 'Trabajo',
+    href: enPortada ? '#trabajo' : '/trabajo/',
+    spy: 'trabajo',
+    sub: [
+      { texto: 'Todo el trabajo', href: '/trabajo/', cat: 'todo', n: proyectos.length },
+      ...cats.map(({ c, n }) => ({
+        texto: c.titulo.charAt(0) + c.titulo.slice(1).toLowerCase(),
+        href: enPortada ? `#cat-${c.id}` : `/${c.id}/`,
+        cat: c.id as string,
+        n,
+      })),
+    ],
+  },
+  { num: '02', texto: 'Proceso', href: `${raiz}#proceso`, spy: 'proceso' },
+  { num: '03', texto: 'Sobre mí', href: `${raiz}#sobre`, spy: 'sobre' },
+  { num: '04', texto: 'Contacto', href: `${raiz}#contacto`, spy: 'contacto' },
+];
+---
+
+<Nav centrado variante={variante} enlaces={enlaces} />

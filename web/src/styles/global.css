@@ -2958,3 +2958,8 @@ html.js .compo-pieza.aparece.posada {
 }
 .menu-lista .menu-sub a:hover { color: var(--rojo); }
 .menu-lista .menu-sub a i { font-size: 10px; }
+
+/* Menú flotante centrado (02/12/2026): no ocupa sitio, así que las páginas que NO empiezan con una foto a
+   pantalla completa (categorías, proceso, legales, gracias, 404) dejan aire arriba para que no las tape.
+   La portada (.lab), la ficha (.pp) y «Todo el trabajo» (.tw) ya traen el suyo. */
+.nav-centro ~ main:not(.lab):not(.pp):not(.tw) { padding-top: 76px; }

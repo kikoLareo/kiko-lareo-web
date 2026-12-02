@@ -1,7 +1,7 @@
 ---
 import { proyectosVisibles, fotosVisibles } from '../lib/contenido';
 import Base from '../layouts/Base.astro';
-import Nav from '../components/Nav.astro';
+import NavWeb from '../components/NavWeb.astro';
 import Slot from '../components/Slot.astro';
 import FlipCard from '../components/FlipCard.astro';
 import { CATEGORIAS } from '../lib/categorias';
@@ -29,7 +29,7 @@ const ogImage = proyectos.find((p) => p.data.portada)?.data.portada
 
 <Base title={cat.seo.titulo} description={cat.seo.descripcion} ogImage={ogImage} jsonLd={jsonLd}>
 
-<Nav variante="subpagina" etiqueta={`CATEGORÍA ${cat.num}`} />
+<NavWeb variante="subpagina" />
 
 <main id="contenido">
 <div class="cat-header first">

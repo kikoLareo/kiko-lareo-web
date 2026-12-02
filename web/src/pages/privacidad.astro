@@ -1,7 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import Nav from '../components/Nav.astro';
+import NavWeb from '../components/NavWeb.astro';
 
 const [ajustes] = await getCollection('paginas');
 const g = ajustes.data;
@@ -14,7 +14,7 @@ const L = g.legal;
   noindex
 >
 
-<Nav variante="subpagina" etiqueta="PRIVACIDAD" />
+<NavWeb variante="subpagina" />
 
 <main id="contenido" class="legal">
   <h1>Política de privacidad</h1>

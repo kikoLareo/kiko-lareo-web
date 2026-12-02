@@ -17,6 +17,17 @@
   to = "/trabajo/"
   status = 301
 
+# La página de pruebas se convirtió en la portada (02/12/2026)
+[[redirects]]
+  from = "/prueba"
+  to = "/"
+  status = 302
+
+[[redirects]]
+  from = "/prueba/*"
+  to = "/"
+  status = 302
+
 # kikolareo.es redirige al dominio principal (SEO: una sola web canónica)
 [[redirects]]
   from = "https://kikolareo.es/*"

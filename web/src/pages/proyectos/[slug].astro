@@ -1,8 +1,12 @@
 ---
+// FICHA DE PROYECTO (desde el 02/12/2026): cabecera a pantalla completa con el encuadre del proyecto,
+// píldora inferior `‹ KL—014 · TÍTULO ›` (anterior/siguiente + lo leído), en las SESIONES las fotos van
+// antes que el texto y «siguiente proyecto» grande con foto. La anterior: web/respaldo/2026-12-02/.
+import '../../styles/ficha.css';
 import { render } from 'astro:content';
 import { proyectosVisibles } from '../../lib/contenido';
 import Base from '../../layouts/Base.astro';
-import Nav from '../../components/Nav.astro';
+import NavWeb from '../../components/NavWeb.astro';
 import Slot from '../../components/Slot.astro';
 import CarruselVertical from '../../components/CarruselVertical.astro';
 import MosaicoMarca from '../../components/MosaicoMarca.astro';
@@ -22,12 +26,16 @@ export async function getStaticPaths() {
     props: {
       proyecto,
       siguiente: proyectos[(i + 1) % proyectos.length],
+      anterior: proyectos[(i - 1 + proyectos.length) % proyectos.length],
+      n: i + 1,
+      total: proyectos.length,
       codigo: codigoArchivo(proyecto, proyectos),
     },
   }));
 }
 
-const { proyecto, siguiente, codigo } = Astro.props;
+const { proyecto, siguiente, anterior, n, total, codigo } = Astro.props;
+const esSesion = proyecto.data.formato === 'sesion';
 const d = proyecto.data;
 const { Content } = await render(proyecto);
 
@@ -86,18 +94,19 @@ const jsonLd = [
 
 <Base title={`${d.titulo} — ${cat.titulo.toLowerCase()} en ${lugar} | Kiko Lareo`} description={descripcion} ogImage={d.portada} jsonLd={jsonLd}>
 
-<Nav variante="subpagina" etiqueta={`${cat.titulo} / ${codigo}`} />
+<NavWeb variante="subpagina" />
 
-<main id="contenido" style={`--acento-c:${acento};--acento-o:${acentoOscuro}`}>
+<main id="contenido" class="pp" style={`--acento-c:${acento};--acento-o:${acentoOscuro}`}>
 <!-- Hero: la portada llega "creciendo" desde la tarjeta (view transition) -->
-<header class="project-hero" style={`view-transition-name: proyecto-${proyecto.id}`}>
+<header class="project-hero pp-hero">
   <Slot imagen={d.portada} posicion={d.portada_encuadre} video={d.portada_clip} fondo etiqueta="Portada del proyecto" ancho={2000} prioridad />
   <div class="project-hero-code">[ {codigo} ] / {cat.titulo}{d.formato === 'sesion' ? ' / SESIÓN' : ''}{d.localidad ? ` / ${d.localidad.toUpperCase()}` : ''}</div>
   <h1 class="project-hero-title" style="margin:0">{d.titulo.toUpperCase()}</h1>
+  <a class="pp-bajar" href="#ficha" aria-label="Bajar a la ficha"><span>↓</span></a>
 </header>
 
 <!-- Ficha -->
-<div class="volver-barra"><a href="/trabajo/" class="volver">[ ← VOLVER AL TRABAJO ]</a></div>
+<div class="volver-barra" id="ficha"><a href="/trabajo/" class="volver">[ ← VOLVER AL TRABAJO ]</a></div>
 
 <section class="project-meta">
   <div><div class="label">CLIENTE</div><div class="value">{d.cliente}</div></div>
@@ -107,7 +116,7 @@ const jsonLd = [
 </section>
 
 <!-- Caso de estudio: el reto y la idea (solo si están rellenos) -->
-{(d.reto || d.idea) && (
+{!esSesion && (d.reto || d.idea) && (
   <section class="caso reveal">
     {d.reto && (
       <div>
@@ -125,7 +134,7 @@ const jsonLd = [
 )}
 
 <!-- La ejecución: los pasos del trabajo -->
-{d.ejecucion.length > 0 && (
+{!esSesion && d.ejecucion.length > 0 && (
   <section class="ejecucion reveal">
     <div class="caso-label">LA EJECUCIÓN</div>
     <ol class="pasos">
@@ -136,13 +145,16 @@ const jsonLd = [
   </section>
 )}
 
-<!-- Historia -->
+{!esSesion && (
+
 <section class="project-story reveal">
   <h2 set:html={d.titular.trim().replace(/\n/g, '<br>')} />
   <div class="project-story-text">
     <Content />
   </div>
 </section>
+
+)}
 
 <!-- La acreditación: el documento real con el que se entró al encargo -->
 {d.acreditacion?.imagen && (
@@ -212,6 +224,17 @@ const jsonLd = [
   </section>
 )}
 
+{esSesion && (
+
+<section class="project-story reveal">
+  <h2 set:html={d.titular.trim().replace(/\n/g, '<br>')} />
+  <div class="project-story-text">
+    <Content />
+  </div>
+</section>
+
+)}
+
 <!-- Vídeo -->
 {d.video && (
   <section class="aftermovie">
@@ -250,16 +273,16 @@ const jsonLd = [
   </section>
 )}
 
-<!-- Siguiente proyecto / volver -->
+<!-- Siguiente proyecto: grande, con su foto -->
 {haySiguiente ? (
-  <a href={`/proyectos/${siguiente.id}/`} class="next-project">
-    <div>
-      <div class="label">SIGUIENTE HISTORIA</div>
-      <div class="title">{siguiente.data.titulo.toUpperCase()} →</div>
-    </div>
-    <div class="thumb" style={`view-transition-name: proyecto-${siguiente.id}`}>
-      <Slot imagen={siguiente.data.portada} posicion={siguiente.data.portada_encuadre} etiqueta="Miniatura siguiente" />
-    </div>
+  <a href={`/proyectos/${siguiente.id}/`} class="pp-siguiente">
+    <img src={optim(siguiente.data.portada, 1600)} alt="" loading="lazy" decoding="async" style={siguiente.data.portada_encuadre ? `object-position:${siguiente.data.portada_encuadre}` : undefined} />
+    <span class="pp-sig-velo"></span>
+    <span class="pp-sig-texto">
+      <span class="pp-sig-label">SIGUIENTE · {String(((n) % total) + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</span>
+      <span class="pp-sig-titulo">{siguiente.data.titulo.toUpperCase()} <i>→</i></span>
+      <span class="pp-sig-meta">{siguiente.data.cliente}</span>
+    </span>
   </a>
 ) : (
   <a href={`/${d.categoria}/`} class="next-project">
@@ -269,6 +292,14 @@ const jsonLd = [
     </div>
   </a>
 )}
+
+<!-- Píldora inferior: dónde estás, ‹ › para pasar de proyecto y lo que llevas leído (sustituye a la barra de progreso) -->
+<nav class="pp-pildora" aria-label="Proyectos" data-pildora>
+  <a class="pp-flecha" href={`/proyectos/${anterior.id}/`} aria-label={`Anterior: ${anterior.data.titulo}`}>‹</a>
+  <span class="pp-actual"><b>{codigo}</b> {d.titulo}</span>
+  <a class="pp-flecha" href={`/proyectos/${siguiente.id}/`} aria-label={`Siguiente: ${siguiente.data.titulo}`}>›</a>
+  <i class="pp-relleno" data-pp-relleno></i>
+</nav>
 
 <!-- Barra de progreso: IDEA ━ FORMA ━ RESULTADO -->
 <div class="progreso" aria-hidden="true">
@@ -444,6 +475,26 @@ const jsonLd = [
       setTimeout(pedirMedida, 1500);
     });
   }
+</script>
+
+<script>
+  // Lo que llevas leído, dentro de la píldora (una escritura por fotograma, solo un transform)
+  const rel = document.querySelector<HTMLElement>('[data-pp-relleno]');
+  const pil = document.querySelector<HTMLElement>('[data-pildora]');
+  const pieP = document.querySelector('.footer-proyecto');
+  if (rel) {
+    let pedido = false;
+    const pinta = () => {
+      pedido = false;
+      const h = document.documentElement;
+      const total = h.scrollHeight - h.clientHeight;
+      rel.style.transform = `scaleX(${total > 0 ? Math.min(1, h.scrollTop / total) : 0})`;
+    };
+    addEventListener('scroll', () => { if (!pedido) { pedido = true; requestAnimationFrame(pinta); } }, { passive: true });
+    pinta();
+  }
+  // con el pie a la vista, la píldora se aparta
+  if (pil && pieP) new IntersectionObserver((es) => es.forEach((e) => pil.classList.toggle('oculta', e.isIntersecting)), { threshold: 0.05 }).observe(pieP);
 </script>
 
 </Base>

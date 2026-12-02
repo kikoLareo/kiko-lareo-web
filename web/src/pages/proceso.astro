@@ -9,7 +9,7 @@
 // se ve igual en cada visita y en cada compilación.
 import { getCollection, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import Nav from '../components/Nav.astro';
+import NavWeb from '../components/NavWeb.astro';
 import { optim } from '../lib/imagen';
 import { migas } from '../lib/seo';
 
@@ -65,7 +65,7 @@ const ogImage = notas.find((n) => n.data.imagen)?.data.imagen;
   jsonLd={jsonLd}
 >
 
-<Nav variante="subpagina" etiqueta="PROCESS BOARD" />
+<NavWeb variante="subpagina" />
 
 <main id="contenido" class="proceso">
   <div class="cat-header first">
