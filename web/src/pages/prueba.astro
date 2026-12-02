@@ -9,6 +9,8 @@ import { proyectosVisibles } from '../lib/contenido';
 import Base from '../layouts/Base.astro';
 import Nav from '../components/Nav.astro';
 import FirmaApilada from '../components/FirmaApilada.astro';
+import CarruselMontra from '../components/CarruselMontra.astro';
+import type { ItemMontra } from '../components/CarruselMontra.astro';
 import { optim, dimensiones } from '../lib/imagen';
 import { tipoDe } from '../lib/tipos';
 import { CATEGORIAS } from '../lib/categorias';
@@ -131,14 +133,40 @@ const FILAS = [
   [3, 2, 2.4],
 ];
 
-// ---- 4. Trabajo: una tarjeta por proyecto. Primero su portada y después SOLO fotos que no
-// han salido en otra parte de la página (se calcula al final, cuando ya se han repartido)
-const historias = portadas
-  .map((p) => ({ p, fotos: [p.data.portada!, ...fotosDe(p).filter((f) => f !== p.data.portada && !usadas.has(f))].slice(0, 8) }))
-  .filter((x) => x.fotos.length > 0);
+// ---- 4. Trabajo: un carrusel por CATEGORÍA (concepto de la tira por categorías de la web original).
+// Fotos de todos los proyectos de la categoría, repartidas en rondas (una de cada proyecto, luego otra
+// de cada uno…) y SOLO las que no han salido en otra parte de la página (se calcula al final).
+const MAX_CAT = 18;
+const fmtFecha = (d: Date) => { const [a, m, dd] = d.toISOString().slice(0, 10).split('-'); return `${dd}.${m}.${a}`; };
+const porCategoria = CATEGORIAS.map((c) => {
+  const listas = proyectos
+    .filter((p) => p.data.categoria === c.id)
+    .map((p) => ({ p, fotos: [p.data.portada!, ...fotosDe(p).filter((f) => f !== p.data.portada && !usadas.has(f))] }));
+  const items: ItemMontra[] = [];
+  for (let ronda = 0; items.length < MAX_CAT; ronda++) {
+    let alguna = false;
+    for (const { p, fotos } of listas) {
+      const f = fotos[ronda];
+      if (!f || items.length >= MAX_CAT) continue;
+      alguna = true;
+      items.push({
+        thumb: optim(f, 520)!,
+        grande: optim(f, 1800)!,
+        titulo: p.data.titulo,
+        cliente: p.data.cliente,
+        fecha: fmtFecha(p.data.fecha),
+        lugar: p.data.localidad ?? 'Galicia',
+        href: `/proyectos/${p.id}/`,
+        pos: f === p.data.portada ? p.data.portada_encuadre : undefined,
+      });
+    }
+    if (!alguna) break;
+  }
+  return { c, items, nProyectos: listas.length };
+}).filter((x) => x.items.length > 0);
 
-// Categorías con trabajo, para el filtro y para el submenú del menú
-const cats = CATEGORIAS.map((c) => ({ ...c, n: proyectos.filter((p) => p.data.categoria === c.id).length })).filter((c) => c.n > 0);
+// Categorías con trabajo, para el submenú del menú
+const cats = porCategoria.map(({ c, nProyectos }) => ({ ...c, n: nProyectos }));
 
 // Accesos rápidos de la píldora: anclas de esta misma página (en la web real irían a /trabajo, /proceso…).
 // «Trabajo» lleva un submenú con las categorías (en la web real, sus páginas /deportes, /eventos…).
@@ -150,7 +178,7 @@ const ENLACES = [
     spy: 'trabajo',
     sub: [
       { texto: 'Todo el trabajo', href: '/trabajo/', cat: 'todo', n: proyectos.length },
-      ...cats.map((c) => ({ texto: c.titulo.charAt(0) + c.titulo.slice(1).toLowerCase(), href: `/${c.id}/`, cat: c.id as string, n: c.n })),
+      ...cats.map((c) => ({ texto: c.titulo.charAt(0) + c.titulo.slice(1).toLowerCase(), href: `#cat-${c.id}`, cat: c.id as string, n: c.n })),
     ],
   },
   { num: '02', texto: 'Proceso', href: '#proceso', spy: 'proceso' },
@@ -231,43 +259,26 @@ const [cierre1, cierre2] = g.cierre.split('\n');
 
   <!-- TRABAJO: tarjetas con filtro + galería a pantalla completa + mosaico -->
   <div id="trabajo">
-  <!-- 4 · TRABAJO: una tarjeta por proyecto. Tocar a la derecha pasa de foto; «Ver proyecto» abre la ficha -->
-  <section class="hist" aria-label="Trabajo">
-    <header class="hist-cab">
-      <h2 class="lab-titulo">TRABAJO</h2>
-      <p class="lab-sub">Toca la foto por la derecha para ver la siguiente, por la izquierda para volver. «Ver proyecto» abre la ficha entera.</p>
-    </header>
-    <div class="archivo-filtros hist-filtros" role="group" aria-label="Filtrar por categoría">
-      <span class="filtro-et">DE QUÉ VA</span>
-      <button type="button" class="filtro activo" data-filtro="todo" aria-pressed="true">TODO</button>
-      {cats.map((c) => (
-        <button type="button" class="filtro" data-filtro={c.id} aria-pressed="false">{c.titulo}</button>
+  <!-- 4 · TRABAJO: un carrusel por categoría, con el formato del selector a pantalla completa -->
+  <section class="trab-intro">
+    <h2 class="lab-titulo">TRABAJO</h2>
+    <p class="lab-sub">Un carrusel por categoría. Arrastra, usa las flechas o toca una foto. «Ver entera» enseña la foto sin recortar; «Ver proyecto» abre la ficha.</p>
+    <nav class="trab-cats" aria-label="Ir a una categoría">
+      {porCategoria.map(({ c, items }) => (
+        <a href={`#cat-${c.id}`}>{c.titulo}<i>{String(items.length).padStart(2, '0')}</i></a>
       ))}
-    </div>
-    <div class="hist-pista" data-hist-pista>
-      {historias.map(({ p, fotos }) => (
-        <article class="hist-carta" data-hist data-cat={p.data.categoria} data-fotos={JSON.stringify(fotos.map((f) => optim(f, 900)))}>
-          <div class="hist-marco">
-            <img class="hist-img" src={optim(fotos[0], 900)} alt={p.data.titulo} loading="lazy" decoding="async" draggable="false" />
-            {fotos.length > 1 && (
-              <>
-                <div class="hist-segs" aria-hidden="true">
-                  {fotos.map((_, i) => <i class={i === 0 ? 'on' : ''}></i>)}
-                </div>
-                <button type="button" class="hist-toque hist-ant" data-ant aria-label="Foto anterior"><span aria-hidden="true">‹</span></button>
-                <button type="button" class="hist-toque hist-sig" data-sig aria-label="Foto siguiente"><span aria-hidden="true">›</span></button>
-                <span class="hist-cuenta" data-cuenta>1/{fotos.length}</span>
-              </>
-            )}
-          </div>
-          <div class="hist-pie">
-            <span class="hist-nombre">{p.data.titulo}</span>
-            <a class="hist-ir" href={`/proyectos/${p.id}/`}>VER PROYECTO →</a>
-          </div>
-        </article>
-      ))}
-    </div>
+    </nav>
   </section>
+  {porCategoria.map(({ c, items }) => (
+    <CarruselMontra
+      id={`cat-${c.id}`}
+      items={items}
+      num={c.num}
+      titulo={c.titulo}
+      etiqueta={c.etiqueta}
+      verTodo={`/${c.id}/`}
+    />
+  ))}
 
   <!-- 5 · ENCUADRES A PANTALLA COMPLETA -->
   <section class="pares" aria-label="Fotos a pantalla completa">
@@ -482,34 +493,6 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   })();
 
   // ====================================================================
-  // Trabajo: filtrar por categoría (chips, submenú de la píldora y menú a pantalla completa)
-  // ====================================================================
-  (() => {
-    const cartas = Array.from(document.querySelectorAll<HTMLElement>('.hist-carta'));
-    const chips = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-filtro]'));
-    const MT = ['0px', '44px', '0px', '24px'];
-    const filtrar = (cat: string) => {
-      let i = 0;
-      cartas.forEach((c) => {
-        const ver = cat === 'todo' || c.dataset.cat === cat;
-        c.hidden = !ver;
-        if (ver) { c.style.setProperty('--mt', MT[i % 4]); i++; }
-      });
-      chips.forEach((b) => { const on = b.dataset.filtro === cat; b.classList.toggle('activo', on); b.setAttribute('aria-pressed', String(on)); });
-    };
-    chips.forEach((b) => b.addEventListener('click', () => filtrar(b.dataset.filtro ?? 'todo')));
-    // desde el submenú: filtra aquí mismo y baja a la sección (en la web real irían a /deportes/, /eventos/…)
-    document.querySelectorAll<HTMLAnchorElement>('.nc-sub a[data-cat], .menu-sub a[data-cat]').forEach((a) => {
-      a.addEventListener('click', (e) => {
-        e.preventDefault();
-        filtrar(a.dataset.cat ?? 'todo');
-        setTimeout(() => document.getElementById('trabajo')?.scrollIntoView({ behavior: 'smooth' }), 60);
-      });
-    });
-    filtrar('todo');
-  })();
-
-  // ====================================================================
   // Píldora: marca en qué sección estás
   // ====================================================================
   (() => {
@@ -530,34 +513,6 @@ const [cierre1, cierre2] = g.cierre.split('\n');
     addEventListener('scroll', () => { if (!p) { p = true; requestAnimationFrame(() => { p = false; marcar(); }); } }, { passive: true });
     marcar();
   })();
-
-  // ====================================================================
-  // 4 · Trabajo: pasar de foto dentro de un proyecto (toque, flechas del teclado)
-  // ====================================================================
-  document.querySelectorAll<HTMLElement>('[data-hist]').forEach((carta) => {
-    const fotos: string[] = JSON.parse(carta.dataset.fotos ?? '[]');
-    const n = fotos.length;
-    if (n < 2) return;
-    const img = carta.querySelector<HTMLImageElement>('.hist-img')!;
-    const segs = Array.from(carta.querySelectorAll<HTMLElement>('.hist-segs i'));
-    const cuenta = carta.querySelector<HTMLElement>('[data-cuenta]')!;
-    let k = 0;
-    const precarga = (j: number) => { const t = new Image(); t.src = fotos[(j + n) % n]; };
-    const mostrar = (nuevo: number) => {
-      k = (nuevo + n) % n;
-      segs.forEach((s, i) => s.classList.toggle('on', i <= k));
-      cuenta.textContent = `${k + 1}/${n}`;
-      const destino = k;
-      const t = new Image();
-      t.onload = () => { if (k === destino) img.src = fotos[destino]; };
-      t.src = fotos[destino];
-      precarga(k + 1);
-    };
-    carta.querySelector('[data-sig]')?.addEventListener('click', () => mostrar(k + 1));
-    carta.querySelector('[data-ant]')?.addEventListener('click', () => mostrar(k - 1));
-    // la siguiente foto se descarga cuando la tarjeta se acerca, no antes
-    new IntersectionObserver((es, ojo) => { if (es.some((e) => e.isIntersecting)) { precarga(1); ojo.disconnect(); } }, { rootMargin: '200px' }).observe(carta);
-  });
 
   // ====================================================================
   // 1, 2, 5 · Frase, tarjetas con hilo y encuadres: un solo bucle por fotograma

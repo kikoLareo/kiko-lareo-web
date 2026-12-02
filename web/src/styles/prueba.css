@@ -255,77 +255,29 @@ html.js .proceso.visible .proceso-fila:not([hidden]) .etapa-rodaje + .flecha pat
 @keyframes flecha-in { from { stroke-dashoffset: 130; } to { stroke-dashoffset: 0; } }
 html:not(.js) .flecha path, .lab-quieto .flecha path { stroke-dashoffset: 0; }
 
-/* ---- 4 · Trabajo: tarjetas con fotos que se pasan ------------------------- */
+/* ---- 4 · Trabajo: introducción y accesos a cada categoría ------------------ */
 
-.hist { padding: clamp(70px, 12vh, 140px) 0 clamp(50px, 9vh, 110px); }
-.hist-cab { padding: 0 clamp(20px, 6vw, 96px); margin-bottom: clamp(26px, 5vh, 56px); }
-
-/* escritorio: una pared de tarjetas, escalonada (no una rejilla rígida) */
-.hist-pista {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(22px, 3vw, 44px) clamp(16px, 2vw, 30px);
-  padding: 0 clamp(20px, 6vw, 96px);
-  align-items: start;
-}
-.hist-carta { margin-top: var(--mt, 0px); }
-.hist-carta[hidden] { display: none; }
-.hist-filtros { padding: 0 clamp(20px, 6vw, 96px); margin: 0 0 clamp(22px, 4vh, 40px); }
-
-.hist-marco { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #111; }
-.hist-img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-select: none; }
-
-/* barritas de progreso, como en las historias */
-.hist-segs { position: absolute; left: 10px; right: 10px; top: 10px; z-index: 3; display: flex; gap: 4px; pointer-events: none; }
-.hist-segs i { flex: 1; height: 3px; border-radius: 2px; background: rgba(242, 239, 232, 0.4); }
-.hist-segs i.on { background: var(--crema); }
-
-/* zonas de toque: izquierda = atrás, derecha = adelante. Las flechas se ven siempre */
-.hist-toque {
-  position: absolute;
-  top: 22px;
-  bottom: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  padding: 0 10px;
-  border: 0;
-  background: none;
-  color: var(--crema);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.hist-ant { left: 0; width: 35%; justify-content: flex-start; }
-.hist-sig { right: 0; width: 65%; justify-content: flex-end; }
-.hist-toque span {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: rgba(11, 11, 11, 0.45);
-  font-size: 22px;
-  line-height: 1;
-  transition: background 0.2s, transform 0.2s;
-}
-.hist-toque:hover span, .hist-toque:focus-visible span { background: var(--rojo); color: var(--negro); transform: scale(1.1); }
-.hist-cuenta {
-  position: absolute;
-  left: 12px;
-  bottom: 10px;
-  z-index: 3;
-  padding: 3px 7px;
-  background: rgba(11, 11, 11, 0.55);
-  color: var(--crema);
+.trab-intro { padding: clamp(80px, 13vh, 150px) clamp(20px, 6vw, 96px) clamp(26px, 5vh, 56px); }
+.trab-cats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.trab-cats a {
+  display: inline-flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--tinta) 30%, transparent);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.1em;
-  pointer-events: none;
+  text-transform: uppercase;
+  color: var(--tinta);
+  text-decoration: none;
+  transition: background 0.18s, color 0.18s;
 }
-.hist-pie { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-top: 12px; }
-.hist-nombre { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; min-width: 0; }
-.hist-ir { flex: none; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--tinta); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rojo); }
-.hist-ir:hover { color: var(--rojo); }
+.trab-cats a:hover { background: var(--tinta); color: var(--fondo); }
+.trab-cats a i { font-style: normal; color: var(--rojo); }
+/* un carrusel de categoría detrás de otro: un hilo de separación */
+.lab .mt + .mt { margin-top: 6px; }
 
 /* ---- 5 · Encuadres a pantalla completa -------------------------------- */
 
@@ -414,11 +366,6 @@ html.js .par .par-foto + .par-foto { transition-delay: 0.18s; }
 
 /* ---- Tablet / móvil --------------------------------------------------------- */
 
-@media (max-width: 1000px) {
-  .hist-pista { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .hist-carta { margin-top: 0 !important; }
-}
-
 @media (max-width: 720px) {
   .lab-chip { bottom: 44px; }
   .cab-firma { height: min(46svh, 78vw); }
@@ -431,18 +378,6 @@ html.js .par .par-foto + .par-foto { transition-delay: 0.18s; }
   .par { flex-direction: column; }
   .mosaico-fila { flex-wrap: wrap; height: auto; }
   .mosaico-tile { flex: 1 1 calc(50% - 3px) !important; height: 38vh; }
-  /* Trabajo: una fila que se desliza de lado (un proyecto tras otro); tocar pasa de foto */
-  .hist { padding-right: 0; }
-  .hist-pista {
-    display: flex;
-    gap: 14px;
-    overflow-x: auto;
-    padding: 0 20px 12px;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-  .hist-pista::-webkit-scrollbar { display: none; }
-  .hist-carta { flex: 0 0 78%; scroll-snap-align: center; }
 }
 
 /* ---- Quieto: sin movimiento o sin JS ------------------------------------- */

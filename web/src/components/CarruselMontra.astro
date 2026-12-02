@@ -1,0 +1,252 @@
+---
+// Carrusel a pantalla (casi) completa, con el formato del «selector de proyectos» que el dueño vio en
+// una referencia (02/12/2026): una FOTO enorme de fondo, una fila de fotos pequeñas con la activa más
+// grande, el nombre del trabajo con cliente · fecha · lugar y un contador. Sirve para UNA categoría
+// (concepto de la tira por categorías de la portada original) o para todos los proyectos.
+//
+// Pensado para que la foto se vea: abajo solo hay una franja de información, y «VER ENTERA» esconde
+// todo lo demás y enseña la foto sin recortar. En el móvil la fila es más pequeña.
+// Sin librerías. Todo el movimiento es `transform` (no maqueta de nuevo). Sin JS se ve la primera foto.
+import '../styles/montra.css';
+
+export interface ItemMontra {
+  /** miniatura (≈ 520 px) */
+  thumb: string;
+  /** foto grande (≈ 1800 px) */
+  grande: string;
+  titulo: string;
+  cliente: string;
+  fecha: string;
+  lugar: string;
+  href: string;
+  /** qué parte se ve al recortar (object-position) */
+  pos?: string;
+}
+
+interface Props {
+  items: ItemMontra[];
+  id?: string;
+  /** «01», «02»… para el rótulo de categoría */
+  num?: string;
+  titulo?: string;
+  etiqueta?: string;
+  /** enlace a la página de la categoría («VER TODO →») */
+  verTodo?: string;
+  /** a pantalla completa (y la rueda del ratón mueve el carrusel) */
+  completo?: boolean;
+}
+
+const { items, id, num, titulo, etiqueta, verTodo, completo = false } = Astro.props;
+const primero = items[0];
+const datos = items.map(({ thumb, ...resto }) => resto); // la miniatura ya va en el HTML
+---
+
+{items.length > 0 && (
+  <section
+    class={`mt ${completo ? 'mt--completo' : 'mt--seccion'}`}
+    id={id}
+    data-mt
+    data-wheel={completo ? '1' : '0'}
+    data-items={JSON.stringify(datos)}
+    aria-label={titulo ? `Fotos de ${titulo.toLowerCase()}` : 'Carrusel de fotos'}
+  >
+    <div class="mt-fondo" aria-hidden="true">
+      {[0, 1].map((k) => (
+        <div class={`mt-capa${k === 0 ? ' on' : ''}`}>
+          <img class="mt-atras" alt="" decoding="async" src={k === 0 ? primero.grande : undefined} loading="lazy" />
+          <img class="mt-frente" alt="" decoding="async" src={k === 0 ? primero.grande : undefined} loading="lazy" style={k === 0 ? `object-position:${primero.pos ?? '50% 40%'}` : undefined} />
+        </div>
+      ))}
+    </div>
+    <div class="mt-velo" aria-hidden="true"></div>
+
+    {titulo && (
+      <div class="mt-etiqueta">
+        <span class="mt-etiqueta-n">{num ? `(${num})` : ''}</span>
+        <span class="mt-etiqueta-t">{titulo}</span>
+        {etiqueta && <span class="mt-etiqueta-s">{etiqueta}</span>}
+        {verTodo && <a class="mt-etiqueta-a" href={verTodo}>VER TODO →</a>}
+      </div>
+    )}
+
+    <div class="mt-cab">
+      <h3 class="mt-titulo" data-mt-titulo>{primero.titulo}</h3>
+      <dl class="mt-meta">
+        <div><dt>CLIENTE</dt><dd data-mt-cliente>{primero.cliente}</dd></div>
+        <div><dt>FECHA</dt><dd data-mt-fecha>{primero.fecha}</dd></div>
+        <div><dt>LUGAR</dt><dd data-mt-lugar>{primero.lugar}</dd></div>
+        <a class="mt-ir" href={primero.href} data-mt-ir>VER PROYECTO →</a>
+      </dl>
+    </div>
+
+    <div class="mt-tira" data-mt-tira role="listbox" aria-label="Fotos">
+      {items.map((it, i) => (
+        <a class="mt-carta" href={it.href} data-i={i} role="option" aria-selected={i === 0 ? 'true' : 'false'} aria-label={it.titulo}>
+          <img src={i < 7 ? it.thumb : undefined} data-src={it.thumb} alt="" loading="lazy" decoding="async" draggable="false" style={it.pos ? `object-position:${it.pos}` : undefined} />
+        </a>
+      ))}
+    </div>
+
+    <div class="mt-pie">
+      <span class="mt-n" data-mt-n>01</span>
+      <span class="mt-barra" aria-hidden="true"><i data-mt-barra></i></span>
+      <span class="mt-total">{String(items.length).padStart(2, '0')}</span>
+      <span class="mt-controles">
+        <button type="button" class="mt-entera" data-mt-entera aria-pressed="false">VER ENTERA</button>
+        <button type="button" data-mt-ant aria-label="Foto anterior">←</button>
+        <button type="button" data-mt-sig aria-label="Foto siguiente">→</button>
+      </span>
+    </div>
+  </section>
+)}
+
+<script>
+  type It = { grande: string; titulo: string; cliente: string; fecha: string; lugar: string; href: string; pos?: string };
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const visores: { ratio: number; ir: (d: number) => void }[] = [];
+
+  document.querySelectorAll<HTMLElement>('[data-mt]').forEach((raiz) => {
+    const items: It[] = JSON.parse(raiz.dataset.items ?? '[]');
+    const n = items.length;
+    if (!n) return;
+    const tira = raiz.querySelector<HTMLElement>('[data-mt-tira]')!;
+    const cartas = Array.from(tira.querySelectorAll<HTMLAnchorElement>('.mt-carta'));
+    const capas = Array.from(raiz.querySelectorAll<HTMLElement>('.mt-capa'));
+    const q = (s: string) => raiz.querySelector<HTMLElement>(s)!;
+    const eT = q('[data-mt-titulo]'), eC = q('[data-mt-cliente]'), eF = q('[data-mt-fecha]'), eL = q('[data-mt-lugar]');
+    const eN = q('[data-mt-n]'), eB = q('[data-mt-barra]'), eIr = q('[data-mt-ir]') as HTMLAnchorElement;
+    const btnEntera = q('[data-mt-entera]');
+    let cur = 0;
+    let delante = 0; // qué capa de fondo está delante
+    let iniciado = false;
+
+    // las miniaturas se descargan solo cuando están cerca de la activa
+    const miniaturas = () => {
+      cartas.forEach((c, i) => {
+        if (Math.abs(i - cur) > 7) return;
+        const im = c.querySelector('img')!;
+        if (!im.getAttribute('src') && im.dataset.src) im.src = im.dataset.src;
+      });
+    };
+    // posiciones: todo con transform
+    const pon = () => {
+      const vw = tira.clientWidth;
+      const cw = cartas[0].offsetWidth;
+      const paso = cw * 1.14;
+      cartas.forEach((c, i) => {
+        const d = i - cur;
+        const x = vw / 2 + d * paso - cw / 2;
+        const lejos = Math.abs(d) > Math.ceil(vw / paso / 2) + 1;
+        c.style.transform = `translate3d(${x.toFixed(1)}px,0,0) scale(${d === 0 ? 1 : 0.94})`;
+        c.style.visibility = lejos ? 'hidden' : 'visible';
+        c.classList.toggle('activa', d === 0);
+        c.setAttribute('aria-selected', String(d === 0));
+        c.tabIndex = d === 0 ? 0 : -1;
+      });
+      miniaturas();
+    };
+    const precarga = (k: number) => { const t = new Image(); t.src = items[((k % n) + n) % n].grande; };
+    const pintaFondo = (capa: HTMLElement, it: It) => {
+      const f = capa.querySelector<HTMLImageElement>('.mt-frente')!;
+      const a = capa.querySelector<HTMLImageElement>('.mt-atras')!;
+      f.src = it.grande; a.src = it.grande;
+      f.style.objectPosition = it.pos ?? '50% 40%';
+    };
+
+    const ir = (k: number) => {
+      const nuevo = ((k % n) + n) % n;
+      if (nuevo === cur) return;
+      cur = nuevo;
+      const it = items[cur];
+      pon();
+      // el fondo se carga en la capa de atrás y, cuando llega, se funde (nunca se queda en blanco)
+      const t = new Image();
+      t.onload = () => {
+        if (items[cur] !== it) return;
+        const atras = capas[1 - delante];
+        pintaFondo(atras, it);
+        atras.classList.add('on');
+        capas[delante].classList.remove('on');
+        delante = 1 - delante;
+      };
+      t.src = it.grande;
+      [eT, eC, eF, eL].forEach((e) => { e.classList.remove('cambia'); void e.offsetWidth; });
+      eT.textContent = it.titulo; eC.textContent = it.cliente; eF.textContent = it.fecha; eL.textContent = it.lugar;
+      eIr.href = it.href;
+      if (!quieto) [eT, eC, eF, eL].forEach((e) => e.classList.add('cambia'));
+      eN.textContent = String(cur + 1).padStart(2, '0');
+      eB.style.transform = `scaleX(${(cur + 1) / n})`;
+      precarga(cur + 1); precarga(cur - 1);
+    };
+
+    // ver la foto entera: se esconde todo lo demás y la foto se enseña sin recortar
+    btnEntera.addEventListener('click', () => {
+      const on = raiz.classList.toggle('entera');
+      btnEntera.setAttribute('aria-pressed', String(on));
+      btnEntera.textContent = on ? 'VOLVER' : 'VER ENTERA';
+    });
+
+    // pulsar una foto: si no es la activa, se activa; si ya lo es, se entra al proyecto
+    let arrastrado = 0;
+    cartas.forEach((c, i) => c.addEventListener('click', (e) => {
+      if (arrastrado > 6) { e.preventDefault(); return; }
+      if (i !== cur) { e.preventDefault(); ir(i); }
+    }));
+    q('[data-mt-sig]').addEventListener('click', () => ir(cur + 1));
+    q('[data-mt-ant]').addEventListener('click', () => ir(cur - 1));
+
+    // arrastrar (ratón o dedo) sobre la foto o la fila; en el móvil el gesto vertical sigue siendo de la página
+    let x0 = 0, acum = 0, abajo = false;
+    raiz.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement).closest('button, .mt-ir, .mt-etiqueta a')) return;
+      abajo = true; x0 = e.clientX; acum = 0; arrastrado = 0;
+    });
+    raiz.addEventListener('pointermove', (e) => {
+      if (!abajo) return;
+      const dx = e.clientX - x0; x0 = e.clientX; acum += dx; arrastrado += Math.abs(dx);
+      if (arrastrado > 6) raiz.setPointerCapture?.(e.pointerId); // solo al arrastrar de verdad (si no, el clic no llegaría al enlace)
+      const paso = cartas[0].offsetWidth * 0.9;
+      while (acum > paso) { ir(cur - 1); acum -= paso; }
+      while (acum < -paso) { ir(cur + 1); acum += paso; }
+    });
+    const suelta = () => { abajo = false; };
+    raiz.addEventListener('pointerup', suelta);
+    raiz.addEventListener('pointercancel', suelta);
+
+    // rueda: en la versión a pantalla completa mueve el carrusel; en una sección solo el gesto HORIZONTAL
+    // del trackpad (la rueda vertical es para bajar por la página)
+    let espera = 0;
+    raiz.addEventListener('wheel', (e) => {
+      const horiz = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      if (raiz.dataset.wheel !== '1' && !horiz) return;
+      const d = horiz ? e.deltaX : e.deltaY;
+      if (Math.abs(d) < 8) return;
+      e.preventDefault();
+      const ahora = performance.now();
+      if (ahora - espera < 380) return;
+      espera = ahora;
+      ir(cur + (d > 0 ? 1 : -1));
+    }, { passive: false });
+
+    const v = { ratio: 0, ir: (d: number) => ir(cur + d) };
+    visores.push(v);
+    // se activa (fondo y miniaturas) cuando se acerca a la pantalla, no antes
+    new IntersectionObserver((es) => {
+      const e = es[es.length - 1];
+      v.ratio = e.intersectionRatio;
+      if (!iniciado && e.isIntersecting) { iniciado = true; precarga(1); pon(); }
+    }, { rootMargin: '600px 0px', threshold: [0, 0.25, 0.5, 0.75, 1] }).observe(raiz);
+    // el «ratio» con margen no sirve para saber cuál se ve de verdad: otro observador sin margen
+    new IntersectionObserver((es) => { v.ratio = es[es.length - 1].intersectionRatio; }, { threshold: [0, 0.25, 0.5, 0.75, 1] }).observe(raiz);
+
+    addEventListener('resize', pon, { passive: true });
+    pon();
+  });
+
+  // flechas del teclado: mueven el carrusel que más se ve en pantalla
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const v = visores.filter((x) => x.ratio > 0.45).sort((a, b) => b.ratio - a.ratio)[0];
+    if (v) v.ir(e.key === 'ArrowRight' ? 1 : -1);
+  });
+</script>
