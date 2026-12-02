@@ -8,9 +8,9 @@ export default defineConfig({
   site: 'https://kikolareo.com',
   integrations: [
     sitemap({
-      // Fuera del sitemap: gracias, las páginas legales y la página de pruebas (llevan noindex)
+      // Fuera del sitemap: gracias, las páginas legales y la página de pruebas y la copia de la portada (llevan noindex)
       filter: (page) =>
-        !['/gracias', '/aviso-legal', '/privacidad', '/prueba'].some((r) => page.includes(r)),
+        !['/gracias', '/aviso-legal', '/privacidad', '/prueba', '/portada-anterior'].some((r) => page.includes(r)),
     }),
   ],
   trailingSlash: 'ignore',

@@ -121,13 +121,13 @@ const pares = PARES.map((cfg) => {
   return p && a && b ? { p, a, b, ancho: cfg.ancho } : null;
 }).filter(Boolean) as { p: (typeof proyectos)[number]; a: string; b: string; ancho: [number, number] }[];
 
-// ---- 6. Mosaico: seis fotos de seis proyectos, anchas (las verticales se recortarían demasiado)
-const MOSAICO_PROY = ['espana-en-riazor', 'rally-de-ferrol-en-monfero', 'trofeo-manolo-martin-en-muxia', 'djalminha-en-a-coruna', 'auara-x-cero-de-costa', 'cabrio-fest'];
-const mosaico = MOSAICO_PROY.map((id) => {
-  const p = proj(id);
-  const f = tomar(p, ['ap', 'cuad', 'vert']);
-  return p && f ? { p, f } : null;
-}).filter(Boolean) as { p: (typeof proyectos)[number]; f: string }[];
+// ---- 6. «Mis últimos proyectos»: las portadas de los 6 trabajos más recientes (sus caras), en dos filas
+// de pesos distintos (nunca dos celdas iguales seguidas). Va ANTES de las categorías.
+const N_ULTIMOS = 6;
+const ultimos = [...portadas]
+  .sort((x, y) => y.data.fecha.valueOf() - x.data.fecha.valueOf())
+  .slice(0, N_ULTIMOS);
+const idUltimos = new Set(ultimos.map((u) => u.id));
 const FILAS = [
   [2, 3, 2.2],
   [3, 2, 2.4],
@@ -141,7 +141,12 @@ const fmtFecha = (d: Date) => { const [a, m, dd] = d.toISOString().slice(0, 10).
 const porCategoria = CATEGORIAS.map((c) => {
   const listas = proyectos
     .filter((p) => p.data.categoria === c.id)
-    .map((p) => ({ p, fotos: [p.data.portada!, ...fotosDe(p).filter((f) => f !== p.data.portada && !usadas.has(f))] }));
+    .map((p) => {
+      const resto = fotosDe(p).filter((f) => f !== p.data.portada && !usadas.has(f));
+      // la portada de un trabajo reciente ya sale en «Mis últimos proyectos»: aquí no se repite
+      // (salvo que no tenga otra foto con la que representarlo)
+      return { p, fotos: idUltimos.has(p.id) && resto.length > 0 ? resto : [p.data.portada!, ...resto] };
+    });
   const items: ItemMontra[] = [];
   for (let ronda = 0; items.length < MAX_CAT; ronda++) {
     let alguna = false;
@@ -157,7 +162,8 @@ const porCategoria = CATEGORIAS.map((c) => {
         fecha: fmtFecha(p.data.fecha),
         lugar: p.data.localidad ?? 'Galicia',
         href: `/proyectos/${p.id}/`,
-        pos: f === p.data.portada ? p.data.portada_encuadre : undefined,
+        // portada: su encuadre; foto vertical: mirando a la parte alta (donde suelen estar las caras); si no, el centro
+        pos: f === p.data.portada ? p.data.portada_encuadre : forma(f) === 'vert' ? '50% 24%' : undefined,
       });
     }
     if (!alguna) break;
@@ -259,9 +265,33 @@ const [cierre1, cierre2] = g.cierre.split('\n');
 
   <!-- TRABAJO: tarjetas con filtro + galería a pantalla completa + mosaico -->
   <div id="trabajo">
-  <!-- 4 · TRABAJO: un carrusel por categoría, con el formato del selector a pantalla completa -->
-  <section class="trab-intro">
-    <h2 class="lab-titulo">TRABAJO</h2>
+  <!-- 4a · MIS ÚLTIMOS PROYECTOS (antes que las categorías) -->
+  <section class="ultimos" aria-label="Mis últimos proyectos">
+    <div class="ultimos-cab">
+      <h2 class="lab-titulo">MIS ÚLTIMOS PROYECTOS</h2>
+      <a class="ultimos-todos" href="/prueba/montra/">VER TODOS <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="mosaico">
+      {FILAS.map((pesos, fi) => (
+        <div class="mosaico-fila">
+          {pesos.map((peso, ci) => {
+            const u = ultimos[fi * 3 + ci];
+            if (!u) return null;
+            return (
+              <a class="mosaico-tile" href={`/proyectos/${u.id}/`} style={`flex:${peso}`}>
+                <img src={optim(u.data.portada, 1000)} alt={u.data.titulo} loading="lazy" decoding="async" style={u.data.portada_encuadre ? `object-position:${u.data.portada_encuadre}` : undefined} />
+                <span class="mosaico-nombre"><b>{u.data.titulo}</b> · {tipoDe(u.data.tipo).titulo} · {fmtFecha(u.data.fecha)}</span>
+              </a>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <!-- 4b · TRABAJO: un carrusel por categoría, con el formato del selector a pantalla completa -->
+  <section class="trab-intro" id="categorias">
+    <h2 class="lab-titulo">POR CATEGORÍAS</h2>
     <p class="lab-sub">Un carrusel por categoría. Arrastra, usa las flechas o toca una foto. «Ver entera» enseña la foto sin recortar; «Ver proyecto» abre la ficha.</p>
     <nav class="trab-cats" aria-label="Ir a una categoría">
       {porCategoria.map(({ c, items }) => (
@@ -299,21 +329,7 @@ const [cierre1, cierre2] = g.cierre.split('\n');
     ))}
   </section>
 
-  <!-- 6 · MOSAICO DE PORTADAS -->
-  <section class="mosaico" aria-label="Portadas">
-    {FILAS.map((pesos, fi) => (
-      <div class="mosaico-fila">
-        {pesos.map((peso, ci) => {
-          const m = mosaico[fi * 3 + ci];
-          if (!m) return null;
-          return (
-            <a class="mosaico-tile" href={`/proyectos/${m.p.id}/`} style={`flex:${peso}`}>
-              <img src={optim(m.f, 1000)} alt={m.p.data.titulo} loading="lazy" decoding="async" />
-              <span class="mosaico-nombre">{m.p.data.titulo} — {tipoDe(m.p.data.tipo).titulo}</span>
-            </a>
-          );
-        })}
-      </div>
+  </div>
     ))}
   </section>
 
@@ -433,10 +449,29 @@ const [cierre1, cierre2] = g.cierre.split('\n');
     const cargar = (k: number) => {
       const s = slides[k];
       if (!s) return;
-      if (esVideo(s)) { if (!s.getAttribute('src') && s.dataset.src) { s.src = s.dataset.src; s.preload = 'auto'; s.load(); } }
+      if (esVideo(s)) {
+        // el móvil solo deja arrancar solo un vídeo si está SIN sonido y «en línea»
+        s.muted = true; s.defaultMuted = true; s.playsInline = true;
+        s.setAttribute('playsinline', ''); s.setAttribute('webkit-playsinline', '');
+        if (!s.getAttribute('src') && s.dataset.src) { s.src = s.dataset.src; s.preload = 'auto'; s.load(); }
+      }
       else if (!s.getAttribute('src') && s.dataset.src) (s as HTMLImageElement).src = s.dataset.src;
     };
-    const listo = (s: HTMLElement) => esVideo(s) ? s.readyState >= 3 : (s as HTMLImageElement).complete && (s as HTMLImageElement).naturalWidth > 0;
+    // Una foto debe haber llegado. Un vídeo NO se espera: en el móvil no se descarga hasta
+    // que se le da a reproducir, así que mientras tanto se ve su fotograma de espera (poster)
+    const listo = (s: HTMLElement) => esVideo(s) ? true : (s as HTMLImageElement).complete && (s as HTMLImageElement).naturalWidth > 0;
+    // Arranca un vídeo; si el móvil no lo deja (ahorro de batería…) se salta y no se vuelve a intentar
+    const arranca = (k: number) => {
+      const v = slides[k] as HTMLVideoElement;
+      cargar(k);
+      v.currentTime = 0;
+      let va = false;
+      const fallo = () => { if (va) return; va = true; util[k] = false; clearTimeout(temporizador); temporizador = window.setTimeout(avanza, 1200); };
+      const p = v.play();
+      if (p && typeof p.catch === 'function') p.catch(fallo);
+      // si en 5 s no ha empezado a moverse (red lenta), se pasa al siguiente
+      window.setTimeout(() => { if (slides[i] === v && v.currentTime === 0 && v.paused === false && v.readyState < 3) fallo(); }, 5000);
+    };
     const siguiente = (desde: number) => { let k = (desde + 1) % n; while (!util[k]) k = (k + 1) % n; return k; };
     let i = 0;
     let visible = true;
@@ -461,7 +496,7 @@ const [cierre1, cierre2] = g.cierre.split('\n');
       i = k;
       const ahora = slides[i];
       ahora.classList.add('on');
-      if (esVideo(ahora)) { ahora.currentTime = 0; ahora.play().catch(() => {}); }
+      if (esVideo(ahora)) arranca(i);
       cargar(siguiente(i));
       if (pie && pn && pt) {
         pie.href = ahora.dataset.href ?? '#';
