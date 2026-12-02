@@ -32,18 +32,21 @@ const fotosDe = (p: (typeof proyectos)[number]): string[] => {
 // ---- 1. Escena 3D: portadas y otra foto de cada proyecto, a distintas profundidades
 const portadas = proyectos.filter((p) => p.data.portada);
 const candidatas = [
-  ...portadas.map((p) => ({ src: p.data.portada!, titulo: p.data.titulo })),
+  ...portadas.map((p) => ({ src: p.data.portada!, titulo: p.data.titulo, cliente: p.data.cliente })),
   ...portadas
-    .map((p) => ({ src: fotosDe(p)[2] ?? fotosDe(p)[1], titulo: p.data.titulo }))
+    .map((p) => ({ src: fotosDe(p)[2] ?? fotosDe(p)[1], titulo: p.data.titulo, cliente: p.data.cliente }))
+    .filter((c) => c.src),
+  ...portadas
+    .map((p) => ({ src: fotosDe(p)[5] ?? fotosDe(p)[3], titulo: p.data.titulo, cliente: p.data.cliente }))
     .filter((c) => c.src),
 ];
 const vistas = new Set<string>();
 const cartas = candidatas
   .filter((c) => (vistas.has(c.src) ? false : (vistas.add(c.src), true)))
-  .slice(0, 20)
+  .slice(0, 30)
   .map((c, i) => {
     const lado = i % 2 === 0 ? -1 : 1;
-    const z = -(260 + i * 135); // px de profundidad
+    const z = -(260 + i * 105); // px de profundidad
     // La perspectiva junta lo lejano hacia el centro; se compensa para que, al
     // empezar, las fotos llenen la pantalla en vez de apretarse en medio.
     const abre = (900 - z) / 900;
@@ -59,6 +62,13 @@ const cartas = candidatas
       w: 15 + ((i * 3) % 7), // ancho en vw
     };
   });
+
+// ---- 2b. Tarjetas «Lo que aporto»: cada una con una foto de un trabajo que la ilustra
+const FOTO_APORTE = ['coimbra-se-puso-la-bufanda', 'auara-x-cero-de-costa', 'cabrio-fest', 'torneo-padel-for-you'];
+const aportes = g.aportes.map((a, i) => {
+  const p = proyectos.find((x) => x.id === FOTO_APORTE[i]);
+  return { ...a, foto: p?.data.portada, de: p?.data.titulo };
+});
 
 // ---- 3. Pilas: un montón de fotos por proyecto
 const pilas = portadas
@@ -118,6 +128,9 @@ const [cierre1, cierre2] = g.cierre.split('\n');
         {cartas.map((c, i) => (
           <figure
             class="carta"
+            data-titulo={c.titulo}
+            data-cliente={c.cliente}
+            data-zn={c.z}
             style={`--x:${c.x};--y:${c.y};--zn:${c.z};--ry:${c.ry}deg;--rx:${c.rx}deg;--rz:${c.rz}deg;--w:${c.w}`}
           >
             <img
@@ -130,10 +143,10 @@ const [cierre1, cierre2] = g.cierre.split('\n');
           </figure>
         ))}
       </div>
-      <div class="escena-texto">
-        <p class="escena-linea" data-linea>{g.manifiesto.antes}</p>
-        <p class="escena-linea" data-linea>{g.manifiesto.despues}</p>
-      </div>
+      <p class="escena-hud" data-hud aria-hidden="true">
+        <span class="escena-hud-n" data-hud-n></span>
+        <span class="escena-hud-t" data-hud-t></span>
+      </p>
       <span class="escena-pista" data-pista-scroll aria-hidden="true">DESLIZA ↓</span>
     </section>
   </div>
@@ -149,18 +162,26 @@ const [cierre1, cierre2] = g.cierre.split('\n');
 
     <!-- 3 · CARRUSEL DE TARJETAS CON HILO: el scroll vertical lo mueve de lado -->
     <section class="cuerda" data-cuerda aria-label="Lo que aporto">
-      <div class="cuerda-pin">
+      <div class="cuerda-pin-caja">
         <header class="cuerda-cab">
           <h2 class="lab-titulo">LO QUE APORTO</h2>
           {g.aportes_cierre && <p class="lab-sub">{g.aportes_cierre}</p>}
         </header>
         <div class="cuerda-pista" data-cuerda-pista>
           <svg class="cuerda-hilo" aria-hidden="true" data-hilo></svg>
-          {g.aportes.map((a, i) => (
+          {aportes.map((a, i) => (
             <article class={`cuerda-carta tono-${['a', 'b', 'c'][i % 3]}`} data-carta>
-              <span class="cuerda-n">{String(i + 1).padStart(2, '0')}</span>
-              <h3 class="cuerda-t">{a.titulo}</h3>
-              <p class="cuerda-p">{a.texto}</p>
+              <span class="cuerda-pin" aria-hidden="true"></span>
+              {a.foto && (
+                <figure class="cuerda-foto">
+                  <img src={optim(a.foto, 640)} alt={a.de ?? ''} loading="lazy" decoding="async" draggable="false" />
+                </figure>
+              )}
+              <div class="cuerda-cuerpo">
+                <span class="cuerda-n">{String(i + 1).padStart(2, '0')}</span>
+                <h3 class="cuerda-t">{a.titulo}</h3>
+                <p class="cuerda-p">{a.texto}</p>
+              </div>
             </article>
           ))}
         </div>
@@ -250,7 +271,12 @@ const [cierre1, cierre2] = g.cierre.split('\n');
 
   const alto = document.querySelector<HTMLElement>('[data-escena-alto]');
   const escena = document.querySelector<HTMLElement>('[data-escena]');
-  const lineas = Array.from(document.querySelectorAll<HTMLElement>('[data-linea]'));
+  const cartasEsc = Array.from(document.querySelectorAll<HTMLElement>('.carta'));
+  const zs = cartasEsc.map((c) => Number(c.dataset.zn));
+  const hud = document.querySelector<HTMLElement>('[data-hud]');
+  const hudN = document.querySelector<HTMLElement>('[data-hud-n]');
+  const hudT = document.querySelector<HTMLElement>('[data-hud-t]');
+  let hudActual = -1;
   const pistaScroll = document.querySelector<HTMLElement>('[data-pista-scroll]');
   const frase = document.querySelector<HTMLElement>('[data-frase]');
   const palabras = Array.from(document.querySelectorAll<HTMLElement>('.frase-w'));
@@ -263,10 +289,15 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   const pares = Array.from(document.querySelectorAll<HTMLElement>('[data-par]'));
 
   // ---------------- Cuerda: medidas y trazado del hilo ----------------
+  // El hilo pasa por los pasadores de cada tarjeta (arriba, en el centro) y las
+  // tarjetas giran SOBRE ese punto, así que siempre quedan colgadas del hilo.
   let totalCuerda = 0;
+  let anchoVentana = innerWidth;
+  const PIN_Y = -22; // el pasador está 22 px por encima de la tarjeta
   const medirCuerda = () => {
     if (!cuerda || !cuerdaPista) return;
-    const vh = innerHeight - NAV();
+    const pin = cuerda.querySelector<HTMLElement>('.cuerda-pin-caja') ?? (cuerda.firstElementChild as HTMLElement);
+    const vh = pin?.offsetHeight ?? innerHeight - NAV();
     totalCuerda = Math.max(0, cuerdaPista.scrollWidth - innerWidth);
     cuerda.style.setProperty('--alto', `${totalCuerda + vh}px`);
     if (!hilo) return;
@@ -275,27 +306,22 @@ const [cierre1, cierre2] = g.cierre.split('\n');
     hilo.setAttribute('viewBox', `0 0 ${W} ${H}`);
     hilo.setAttribute('width', String(W));
     hilo.setAttribute('height', String(H));
-    let d = '';
-    let nudos = '';
-    const puntos = cartasCuerda.map((c) => ({
-      izq: c.offsetLeft,
-      der: c.offsetLeft + c.offsetWidth,
-      y: c.offsetTop + c.offsetHeight * 0.46,
-    }));
-    if (puntos.length) {
-      d += `M0 ${puntos[0].y + 40} C ${puntos[0].izq * 0.5} ${puntos[0].y + 90}, ${puntos[0].izq * 0.7} ${puntos[0].y + 10}, ${puntos[0].izq} ${puntos[0].y}`;
-      for (let i = 0; i < puntos.length - 1; i++) {
-        const a = puntos[i];
-        const b = puntos[i + 1];
-        const sep = b.izq - a.der;
-        d += ` M${a.der} ${a.y} C ${a.der + sep * 0.3} ${a.y + 70}, ${b.izq - sep * 0.3} ${b.y + 70}, ${b.izq} ${b.y}`;
-        nudos += `<circle cx="${a.der}" cy="${a.y}" r="4"/><circle cx="${b.izq}" cy="${b.y}" r="4"/>`;
-      }
-      const u = puntos[puntos.length - 1];
-      d += ` M${u.der} ${u.y} C ${u.der + 80} ${u.y + 60}, ${W - 120} ${u.y + 20}, ${W} ${u.y + 60}`;
+    const pts = cartasCuerda.map((c) => ({ x: c.offsetLeft + c.offsetWidth / 2, y: c.offsetTop + PIN_Y }));
+    if (!pts.length) return;
+    let d = `M0 ${pts[0].y - 8} Q ${pts[0].x * 0.5} ${pts[0].y + 14}, ${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      d += ` Q ${(a.x + b.x) / 2} ${a.y + 34}, ${b.x} ${b.y}`;
     }
-    hilo.innerHTML = `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>${nudos}`;
+    const u = pts[pts.length - 1];
+    d += ` Q ${(u.x + W) / 2} ${u.y + 16}, ${W} ${u.y - 6}`;
+    hilo.innerHTML = `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>`;
   };
+
+  // balanceo: cada tarjeta es un péndulo con muelle; el scroll lo mueve y se asienta sola
+  const muelle = cartasCuerda.map(() => ({ a: 0, v: 0 }));
+  let xAnterior = 0;
 
   // ---------------- Parallax del puntero en la escena ----------------
   let px = 0, py = 0, tx = 0, ty = 0;
@@ -319,21 +345,32 @@ const [cierre1, cierre2] = g.cierre.split('\n');
     // Escena 3D: la cámara avanza con el scroll
     if (alto && escena && vis.escena) {
       const top = alto.getBoundingClientRect().top;
-      const p = clamp(-top / (vh * 2.35));
-      escena.style.setProperty('--camn', String(Math.round(p * 3150)));
+      const p = clamp(-top / (vh * 3.1));
+      escena.style.setProperty('--camn', String(Math.round(p * 3450)));
       px += (tx - px) * 0.08;
       py += (ty - py) * 0.08;
       escena.style.setProperty('--px', px.toFixed(3));
       escena.style.setProperty('--py', py.toFixed(3));
-      // Las dos frases entran y salen en su tramo
-      const tramos: [number, number][] = [[0.1, 0.46], [0.5, 0.92]];
-      lineas.forEach((l, i) => {
-        const [a, b] = tramos[i] ?? [0, 1];
-        const t = clamp((p - a) / (b - a));
-        const o = t < 0.22 ? suave(t / 0.22) : t > 0.78 ? suave((1 - t) / 0.22) : 1;
-        l.style.opacity = o.toFixed(3);
-        l.style.transform = `translate3d(0, ${((1 - o) * 24).toFixed(1)}px, 0)`;
-      });
+      // Pie: qué foto va pasando junto a la cámara
+      let mejor = -1;
+      let mejorD = Infinity;
+      const cam = p * 3450;
+      for (let i = 0; i < zs.length; i++) {
+        const d = zs[i] + cam;
+        if (d < -1200 || d > 80) continue;
+        const dd = Math.abs(d + 420);
+        if (dd < mejorD) { mejorD = dd; mejor = i; }
+      }
+      if (mejor !== hudActual && hud && hudN && hudT) {
+        hudActual = mejor;
+        if (mejor < 0) hud.style.opacity = '0';
+        else {
+          const c = cartasEsc[mejor];
+          hudN.textContent = `(${String(mejor + 1).padStart(2, '0')}/${String(zs.length).padStart(2, '0')})`;
+          hudT.textContent = `${c.dataset.titulo} · ${c.dataset.cliente}`;
+          hud.style.opacity = '1';
+        }
+      }
       if (pistaScroll) pistaScroll.style.opacity = String(clamp(1 - p * 14));
     }
 
@@ -351,26 +388,37 @@ const [cierre1, cierre2] = g.cierre.split('\n');
       const p = totalCuerda ? clamp(-(r.top - NAV()) / totalCuerda) : 0;
       const x = -p * totalCuerda;
       cuerdaPista.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+      const vel = x - xAnterior; // px por fotograma
+      xAnterior = x;
+      let sigue = false;
       cartasCuerda.forEach((c, i) => {
         const cx = c.offsetLeft + c.offsetWidth / 2 + x;
         const u = (cx - vw / 2) / (vw * 0.5);
         const a = Math.abs(u);
-        const base = i % 2 ? 2.2 : -2.2;
+        const m = muelle[i];
+        // el scroll empuja la tarjeta (más las del borde); el muelle la devuelve a su sitio
+        const meta = clamp(-vel * 0.5, -14, 14) + (i % 2 ? 1.6 : -1.6);
+        m.v += (meta - m.a) * 0.09;
+        m.v *= 0.86;
+        m.a += m.v;
+        if (Math.abs(m.v) > 0.01 || Math.abs(meta - m.a) > 0.05) sigue = true;
         c.style.transform =
-          `perspective(1300px) rotateY(${(-u * 24).toFixed(2)}deg) translateZ(${(-a * 110).toFixed(1)}px) ` +
-          `rotateZ(${(base + -u * 2).toFixed(2)}deg) scale(${(1 - Math.min(a, 1.4) * 0.06).toFixed(3)})`;
+          `perspective(1300px) rotateY(${(-u * 16).toFixed(2)}deg) rotateZ(${(m.a + -u * 1.5).toFixed(2)}deg) ` +
+          `scale(${(1 - Math.min(a, 1.4) * 0.05).toFixed(3)})`;
       });
+      if (sigue) pedir();
     }
 
-    // Pilas: relieve según la distancia al centro
+    // Pilas: las del borde se hacen un poco más pequeñas y se inclinan. Solo 2D y la
+    // posición sale del diseño (no de la caja ya transformada): así no se descontrola.
     if (pistaPilas && vis.pilas) {
+      const cont = pistaPilas.getBoundingClientRect();
       pilas.forEach((p) => {
-        const r = p.getBoundingClientRect();
-        const u = (r.left + r.width / 2 - vw / 2) / (vw * 0.5);
+        const cx = cont.left + p.offsetLeft - pistaPilas.scrollLeft + p.offsetWidth / 2;
+        const u = (cx - vw / 2) / (vw * 0.5);
         const a = Math.abs(u);
-        p.style.transform =
-          `perspective(1200px) rotateY(${(-u * 20).toFixed(2)}deg) translateZ(${(-a * 90).toFixed(1)}px) scale(${(1 - Math.min(a, 1.3) * 0.07).toFixed(3)})`;
-        p.style.opacity = String(1 - Math.min(a, 1.2) * 0.32);
+        p.style.transform = `translateY(${(Math.min(a, 1.3) * 14).toFixed(1)}px) rotate(${(u * 2.4).toFixed(2)}deg) scale(${(1 - Math.min(a, 1.3) * 0.08).toFixed(3)})`;
+        p.style.opacity = String(1 - Math.min(a, 1.2) * 0.3);
         p.classList.toggle('centro', a < 0.22);
       });
     }
@@ -417,7 +465,11 @@ const [cierre1, cierre2] = g.cierre.split('\n');
 
     addEventListener('scroll', pedir, { passive: true });
     pistaPilas?.addEventListener('scroll', pedir, { passive: true });
-    addEventListener('resize', () => { medirCuerda(); pedir(); }, { passive: true });
+    addEventListener('resize', () => {
+      // la barra del navegador del móvil cambia solo el alto: no hay que remedir (saltaría la página)
+      if (innerWidth !== anchoVentana) { anchoVentana = innerWidth; medirCuerda(); }
+      pedir();
+    }, { passive: true });
     addEventListener('load', () => { medirCuerda(); pedir(); });
     medirCuerda();
     pedir();
