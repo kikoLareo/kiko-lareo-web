@@ -90,6 +90,7 @@ const nombreCat = (id: string) => CATEGORIAS.find((c) => c.id === id)?.titulo ??
         <div class="cover" style={`view-transition-name: proyecto-${p.id}`}>
           <Slot
             imagen={p.data.portada}
+            posicion={p.data.portada_encuadre}
             alt={`${p.data.titulo} — ${p.data.cliente}`}
             etiqueta={`Portada de ${p.data.titulo}`}
             ancho={700}

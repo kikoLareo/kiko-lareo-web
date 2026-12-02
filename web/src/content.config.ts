@@ -68,6 +68,9 @@ const proyectos = defineCollection({
     localidad: z.string().optional(), // dónde se hizo (SEO local): "A Coruña", "Santiago"…
     descripcion_seo: z.string().optional(), // meta description propia; si falta se genera
     portada: z.string().optional(),
+    // Qué parte de la portada se ve cuando la caja es apaisada y la foto vertical (CSS object-position).
+    // Así NO hay que recortar el archivo: la foto es una sola, la misma en la portada y en la galería.
+    portada_encuadre: z.string().default('50% 50%'),
     // Portada en movimiento: MP4 corto que se reproduce solo, en bucle y sin sonido, en la
     // cabecera del proyecto. `portada` (la foto) sigue siendo obligatoria: es el fotograma de
     // espera, la que salen en las tarjetas y al compartir el enlace.

@@ -29,7 +29,8 @@ localidad: Arteixo
 descripcion_seo: >-
   Fotos y vídeo del concierto de 9louro en la plaza del Balneario de Arteixo,
   con el cantante vestido por Santa Bárbara. Fotografía y vídeo de Kiko Lareo.
-portada: /img/uploads/9louro-portada.jpg
+portada: /img/uploads/9louro-3238.jpg
+portada_encuadre: "50% 25%"
 bloques:
   - estilo: composicion
     titulo: En color

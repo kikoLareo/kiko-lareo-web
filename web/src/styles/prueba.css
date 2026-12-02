@@ -159,19 +159,17 @@
 
 .cuerda-pista {
   /* El ancho de la tarjeta sale del ALTO disponible: así nunca se corta por abajo
-     (foto 5:4 + cuerpo ≈ 1,35 veces el ancho; 300 px = título, pasador y aire) */
+     (foto 5:4 + cuerpo ≈ 1,35 veces el ancho; 300 px = título y aire) */
   --cw: clamp(190px, min(26vw, calc((100svh - var(--nav-h) - 300px) / 1.35)), 360px);
   position: relative;
   display: flex;
   align-items: stretch;
   gap: clamp(30px, 5vw, 80px);
-  padding: 34px 14vw 20px clamp(20px, 6vw, 96px);
+  padding: 20px 14vw 20px clamp(20px, 6vw, 96px);
   width: max-content;
   will-change: transform;
   color: var(--tinta);
 }
-.cuerda-hilo { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; color: var(--tinta); }
-
 .cuerda-carta {
   position: relative;
   z-index: 1;
@@ -181,19 +179,6 @@
   flex-direction: column;
   box-shadow: 0 24px 48px rgba(0, 0, 0, 0.22);
   outline: 1px solid rgba(127, 127, 127, 0.35);
-  transform-origin: 50% -22px; /* gira sobre el pasador, 22 px por encima */
-}
-.cuerda-pasador {
-  position: absolute;
-  left: 50%;
-  top: -29px;
-  width: 14px;
-  height: 14px;
-  margin-left: -7px;
-  border-radius: 50%;
-  background: var(--rojo);
-  box-shadow: 0 0 0 3px var(--fondo);
-  z-index: 2;
 }
 .cuerda-foto { margin: 0; aspect-ratio: 5 / 4; overflow: hidden; background: #111; }
 .cuerda-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -275,8 +260,9 @@ html:not(.js) .flecha path, .lab-quieto .flecha path { stroke-dashoffset: 0; }
   padding: 0 clamp(20px, 6vw, 96px);
   align-items: start;
 }
-.hist-carta:nth-child(4n + 2) { margin-top: 44px; }
-.hist-carta:nth-child(4n + 4) { margin-top: 24px; }
+.hist-carta { margin-top: var(--mt, 0px); }
+.hist-carta[hidden] { display: none; }
+.hist-filtros { padding: 0 clamp(20px, 6vw, 96px); margin: 0 0 clamp(22px, 4vh, 40px); }
 
 .hist-marco { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #111; }
 .hist-img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-select: none; }
@@ -419,8 +405,7 @@ html.js .par .par-foto + .par-foto { transition-delay: 0.18s; }
 
 @media (max-width: 1000px) {
   .hist-pista { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .hist-carta:nth-child(n) { margin-top: 0; }
-  .hist-carta:nth-child(3n + 2) { margin-top: 36px; }
+  .hist-carta { margin-top: 0 !important; }
 }
 
 @media (max-width: 720px) {
@@ -448,7 +433,6 @@ html.js .par .par-foto + .par-foto { transition-delay: 0.18s; }
   }
   .hist-pista::-webkit-scrollbar { display: none; }
   .hist-carta { flex: 0 0 78%; scroll-snap-align: center; }
-  .hist-carta:nth-child(n) { margin-top: 0; }
 }
 
 /* ---- Quieto: sin movimiento o sin JS ------------------------------------- */
@@ -457,7 +441,6 @@ html.js .par .par-foto + .par-foto { transition-delay: 0.18s; }
 .lab-quieto .cuerda-caja, html:not(.js) .cuerda-caja { position: static; height: auto; overflow: visible; padding: 60px 0; }
 .lab-quieto .cuerda-pista, html:not(.js) .cuerda-pista { width: auto; overflow-x: auto; transform: none !important; padding-bottom: 24px; }
 .lab-quieto .cuerda-carta, html:not(.js) .cuerda-carta { transform: none !important; }
-.lab-quieto .cuerda-hilo, html:not(.js) .cuerda-hilo { display: none; }
 .lab-quieto .par-foto, html:not(.js) .par-foto { clip-path: none !important; transition: none !important; }
 .lab-quieto .par-foto img, html:not(.js) .par-foto img { transform: none !important; }
 .lab-quieto .frase-w, html:not(.js) .frase-w { opacity: 1; }

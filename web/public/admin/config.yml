@@ -125,6 +125,17 @@ collections:
 
       # ---- 2. Las fotos y el vídeo (lo que más se usa) -------------------
       - { name: portada, label: Foto de portada, widget: image, required: false }
+      - name: portada_encuadre
+        label: "Encuadre de la portada"
+        widget: select
+        default: "50% 50%"
+        hint: "Si la foto es vertical, la cabecera (apaisada) enseña solo una franja. Elige qué franja: ARRIBA para no cortar la cabeza, CENTRO si da igual. La foto NO se recorta: no hace falta subir otra versión."
+        options:
+          - { label: "Centro", value: "50% 50%" }
+          - { label: "Arriba", value: "50% 0%" }
+          - { label: "Un poco arriba", value: "50% 25%" }
+          - { label: "Un poco abajo", value: "50% 75%" }
+          - { label: "Abajo", value: "50% 100%" }
       - { name: portada_clip, label: "Portada en vídeo (opcional)", widget: file, required: false, hint: "MP4 corto (H.264, sin sonido, ideal de 5 a 15 segundos y por debajo de ~15 MB). Se reproduce solo y en bucle en la cabecera del proyecto. La «Foto de portada» de arriba sigue siendo obligatoria: sale en las tarjetas y al compartir el enlace, y hace de fotograma mientras carga el vídeo." }
       - name: fotos
         label: "Fotos sin pie"

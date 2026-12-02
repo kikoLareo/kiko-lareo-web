@@ -18,7 +18,8 @@ localidad: A Coruña
 descripcion_seo: >-
   Fotos del concierto de Nano Mz en la sala Filomatic de A Coruña el 11 de
   abril de 2026. Fotografía de Kiko Lareo.
-portada: /img/uploads/nanomz-portada.jpg
+portada: /img/uploads/nanomz-6122.jpg
+portada_encuadre: "50% 50%"
 bloques:
   - estilo: libro
     titulo: En blanco y negro

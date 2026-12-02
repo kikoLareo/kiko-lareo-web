@@ -45,9 +45,10 @@ const secciones = CATEGORIAS.map((cat) => {
     .map((p) => {
       const d = p.data;
       const propias = [
+        ...d.bloques.flatMap((b) => b.fotos).map((f) => ({ src: f, pie: undefined as string | undefined })),
         ...d.galeria.filter((g) => g.imagen && !g.clip).map((g) => ({ src: g.imagen!, pie: g.etiqueta })),
         ...d.fotos.map((f) => ({ src: f, pie: undefined as string | undefined })),
-      ];
+      ].filter((f, i, todas) => f.src !== d.portada && todas.findIndex((x) => x.src === f.src) === i); // sin la portada (ya sale en su tarjeta) y sin repetidas
       const lista = propias.length ? propias : d.portada ? [{ src: d.portada, pie: undefined }] : [];
       return lista.map((f, n) => ({
         src: f.src,
@@ -204,7 +205,7 @@ const [cierre1, cierre2] = g.cierre.split('\n');
       {seleccion.map((p) => (
         <a href={`/proyectos/${p.id}/`} class="featured-card reveal">
           <div class="cover" style={`view-transition-name: proyecto-${p.id}`}>
-            <Slot imagen={p.data.portada} alt={`${p.data.titulo} — ${p.data.cliente}`} etiqueta={`Portada de ${p.data.titulo}`} />
+            <Slot imagen={p.data.portada} posicion={p.data.portada_encuadre} alt={`${p.data.titulo} — ${p.data.cliente}`} etiqueta={`Portada de ${p.data.titulo}`} />
           </div>
           <div class="featured-code">
             [ {codigo(p)} ] / {p.data.categoria.toUpperCase()}{p.data.localidad ? ` / ${p.data.localidad.toUpperCase()}` : ''}

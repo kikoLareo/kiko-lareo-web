@@ -15,9 +15,12 @@ interface Props {
   prioridad?: boolean;
   /** Clip de fondo: se reproduce solo, en bucle y sin controles (la portada en vídeo). */
   fondo?: boolean;
+  /** Qué parte de la foto se ve si se recorta (CSS object-position), p. ej. «50% 25%» */
+  posicion?: string;
 }
 
-const { imagen, video, alt, etiqueta, ancho = 1400, prioridad = false, fondo = false } = Astro.props;
+const { imagen, video, alt, etiqueta, ancho = 1400, prioridad = false, fondo = false, posicion } = Astro.props;
+const estilo = posicion && posicion !== '50% 50%' ? `object-position:${posicion}` : undefined;
 const src = optim(imagen, ancho);
 const poster = optim(imagen, ancho);
 ---
@@ -28,6 +31,7 @@ const poster = optim(imagen, ancho);
       src={video}
       poster={poster ?? undefined}
       data-fondo
+      style={estilo}
       autoplay
       muted
       loop
@@ -57,6 +61,7 @@ const poster = optim(imagen, ancho);
       decoding="async"
       loading={prioridad ? 'eager' : 'lazy'}
       fetchpriority={prioridad ? 'high' : undefined}
+      style={estilo}
     />
   </div>
 ) : (

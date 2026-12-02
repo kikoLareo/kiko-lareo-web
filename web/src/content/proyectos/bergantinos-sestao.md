@@ -19,7 +19,8 @@ descripcion_seo: >-
   Fotos del Bergantiños - Sestao River (1-1) en As Eiroas, Carballo, el 18 de
   noviembre de 2026: un partido de noche y bajo la lluvia. Fotografía deportiva
   de Kiko Lareo.
-portada: /img/uploads/sestao-portada.jpg
+portada: /img/uploads/sestao-5663.jpg
+portada_encuadre: "50% 50%"
 bloques:
   - estilo: composicion
     titulo: Bajo la lluvia

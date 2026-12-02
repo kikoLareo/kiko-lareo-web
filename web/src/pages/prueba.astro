@@ -11,12 +11,14 @@ import Nav from '../components/Nav.astro';
 import FirmaApilada from '../components/FirmaApilada.astro';
 import { optim, dimensiones } from '../lib/imagen';
 import { tipoDe } from '../lib/tipos';
+import { CATEGORIAS } from '../lib/categorias';
 import '../styles/prueba.css';
 
 const [ajustes] = await getCollection('paginas');
 const g = ajustes.data;
 const proyectos = await proyectosVisibles();
 const portadas = proyectos.filter((p) => p.data.portada);
+const proj = (id: string) => proyectos.find((x) => x.id === id);
 
 /** Todas las fotos de un proyecto (portada primero), sin repetir ni vídeos. */
 const fotosDe = (p: (typeof proyectos)[number]): string[] => {
@@ -30,26 +32,30 @@ const fotosDe = (p: (typeof proyectos)[number]): string[] => {
   return [...new Set(lista)];
 };
 
-// ---- 0. Cabecera: portadas apaisadas, una tras otra, a pantalla completa
-const esApaisada = (src: string) => {
+// ---- REPARTO SIN REPETIR: cada foto sale una sola vez en toda la página, salvo la portada de
+// cada proyecto, que es su cara en «Trabajo». Las secciones piden fotos con `tomar`, que da una
+// foto de ese proyecto que no sea su portada ni se haya usado ya.
+const usadas = new Set<string>();
+type Forma = 'ap' | 'cuad' | 'vert';
+const forma = (src: string): Forma => {
   const d = dimensiones(src);
-  return d ? d.w >= d.h * 1.2 : false;
+  if (!d) return 'vert';
+  return d.w >= d.h * 1.2 ? 'ap' : d.w >= d.h * 0.85 ? 'cuad' : 'vert';
 };
-const slides = [...portadas.filter((p) => esApaisada(p.data.portada!)), ...portadas.filter((p) => !esApaisada(p.data.portada!))]
-  .slice(0, 7)
-  .map((p) => ({ src: p.data.portada!, titulo: p.data.titulo, href: `/proyectos/${p.id}/` }));
-
-// ---- 2. «Lo que aporto»: cada tarjeta con una foto de un trabajo que la ilustra
-const FOTO_APORTE = ['coimbra-se-puso-la-bufanda', 'auara-x-cero-de-costa', 'cabrio-fest', 'torneo-padel-for-you'];
-const aportes = g.aportes.map((a, i) => {
-  const p = proyectos.find((x) => x.id === FOTO_APORTE[i]);
-  return { ...a, foto: p?.data.portada, de: p?.data.titulo };
-});
+const tomar = (p: (typeof proyectos)[number] | undefined, orden: Forma[] = ['ap', 'cuad', 'vert']): string | null => {
+  if (!p) return null;
+  const libres = fotosDe(p).filter((f) => f !== p.data.portada && !usadas.has(f));
+  for (const o of orden) {
+    const f = libres.find((x) => forma(x) === o);
+    if (f) { usadas.add(f); return f; }
+  }
+  return null;
+};
 
 // ---- 3. Proceso: de la idea al resultado, con las palabras y las fotos reales de un trabajo
 const procesoP =
   ['coimbra-se-puso-la-bufanda', 'cabrio-fest']
-    .map((id) => proyectos.find((x) => x.id === id))
+    .map((id) => proj(id))
     .find((x) => x && x.data.idea && x.data.galeria.filter((c) => c.clip && c.imagen).length >= 3) ?? null;
 const proceso = procesoP
   ? {
@@ -57,41 +63,75 @@ const proceso = procesoP
       idea: (procesoP.data.idea ?? '').split('\n\n')[0].trim(),
       pasos: procesoP.data.ejecucion,
       rodaje: procesoP.data.galeria.filter((c) => c.clip && c.imagen).slice(0, 3).map((c) => c.imagen!),
-      final: procesoP.data.portada!,
+      final: tomar(procesoP, ['vert', 'cuad', 'ap']) ?? procesoP.data.portada!,
     }
   : null;
 
-// ---- 4. Trabajo: una tarjeta por proyecto, con hasta 8 fotos para pasar
-const historias = portadas
-  .map((p) => ({ p, fotos: fotosDe(p).slice(0, 8) }))
-  .filter((x) => x.fotos.length > 0);
+// ---- 0. Cabecera: fotos APAISADAS (que no son portadas) de varios proyectos, una tras otra
+const HERO_PROY = ['auara-x-cero-de-costa', 'djalminha-en-a-coruna', 'cabrio-fest', 'eclipse-en-el-vinedo-circular'];
+const slides: { src: string; titulo: string; href: string }[] = [];
+for (let ronda = 0; ronda < 2 && slides.length < 7; ronda++) {
+  for (const id of HERO_PROY) {
+    const p = proj(id);
+    const f = tomar(p, ['ap']);
+    if (p && f) slides.push({ src: f, titulo: p.data.titulo, href: `/proyectos/${p.id}/` });
+  }
+}
 
-// ---- 5. Encuadres a pantalla completa: parejas de fotos de proyectos concretos
-const PARES: { id: string; a: number; b: number; ancho: [number, number] }[] = [
-  { id: 'auara-x-cero-de-costa', a: 0, b: 6, ancho: [62, 38] },
-  { id: 'nano-mz-en-filomatic', a: 4, b: 7, ancho: [38, 62] },
-  { id: 'bergantinos-sestao', a: 0, b: 3, ancho: [58, 42] },
+// ---- 2. «Lo que aporto»: cada tarjeta con una foto distinta de un trabajo
+const FOTO_APORTE = ['bergantinos-campeon-en-noia', 'auara-x-cero-de-costa', 'cabrio-fest', 'djalminha-en-a-coruna'];
+const aportes = g.aportes.map((a, i) => {
+  const p = proj(FOTO_APORTE[i]);
+  return { ...a, foto: tomar(p), de: p?.data.titulo };
+});
+
+// ---- 5. Encuadres a pantalla completa: parejas de fotos de proyectos concretos (sirven las verticales)
+const PARES: { id: string; ancho: [number, number] }[] = [
+  { id: 'auara-x-cero-de-costa', ancho: [62, 38] },
+  { id: 'nano-mz-en-filomatic', ancho: [38, 62] },
+  { id: 'bergantinos-sestao', ancho: [58, 42] },
 ];
 const pares = PARES.map((cfg) => {
-  const p = proyectos.find((x) => x.id === cfg.id);
-  if (!p) return null;
-  const f = fotosDe(p);
-  const a = f[cfg.a] ?? f[0];
-  const b = f[cfg.b] ?? f[1] ?? f[0];
-  if (!a || !b) return null;
-  return { p, a, b, ancho: cfg.ancho };
+  const p = proj(cfg.id);
+  const a = tomar(p, ['vert', 'cuad', 'ap']);
+  const b = tomar(p, ['vert', 'cuad', 'ap']);
+  return p && a && b ? { p, a, b, ancho: cfg.ancho } : null;
 }).filter(Boolean) as { p: (typeof proyectos)[number]; a: string; b: string; ancho: [number, number] }[];
 
-// ---- 6. Mosaico de portadas
-const mosaico = portadas.slice(0, 6);
+// ---- 6. Mosaico: seis fotos de seis proyectos, anchas (las verticales se recortarían demasiado)
+const MOSAICO_PROY = ['espana-en-riazor', 'rally-de-ferrol-en-monfero', 'trofeo-manolo-martin-en-muxia', 'djalminha-en-a-coruna', 'auara-x-cero-de-costa', 'cabrio-fest'];
+const mosaico = MOSAICO_PROY.map((id) => {
+  const p = proj(id);
+  const f = tomar(p, ['ap', 'cuad', 'vert']);
+  return p && f ? { p, f } : null;
+}).filter(Boolean) as { p: (typeof proyectos)[number]; f: string }[];
 const FILAS = [
   [2, 3, 2.2],
   [3, 2, 2.4],
 ];
 
-// Accesos rápidos de la píldora: anclas de esta misma página (en la web real irían a /trabajo, /proceso…)
+// ---- 4. Trabajo: una tarjeta por proyecto. Primero su portada y después SOLO fotos que no
+// han salido en otra parte de la página (se calcula al final, cuando ya se han repartido)
+const historias = portadas
+  .map((p) => ({ p, fotos: [p.data.portada!, ...fotosDe(p).filter((f) => f !== p.data.portada && !usadas.has(f))].slice(0, 8) }))
+  .filter((x) => x.fotos.length > 0);
+
+// Categorías con trabajo, para el filtro y para el submenú del menú
+const cats = CATEGORIAS.map((c) => ({ ...c, n: proyectos.filter((p) => p.data.categoria === c.id).length })).filter((c) => c.n > 0);
+
+// Accesos rápidos de la píldora: anclas de esta misma página (en la web real irían a /trabajo, /proceso…).
+// «Trabajo» lleva un submenú con las categorías (en la web real, sus páginas /deportes, /eventos…).
 const ENLACES = [
-  { num: '01', texto: 'Trabajo', href: '#trabajo', spy: 'trabajo' },
+  {
+    num: '01',
+    texto: 'Trabajo',
+    href: '#trabajo',
+    spy: 'trabajo',
+    sub: [
+      { texto: 'Todo el trabajo', href: '/trabajo/', cat: 'todo', n: proyectos.length },
+      ...cats.map((c) => ({ texto: c.titulo.charAt(0) + c.titulo.slice(1).toLowerCase(), href: `/${c.id}/`, cat: c.id as string, n: c.n })),
+    ],
+  },
   { num: '02', texto: 'Proceso', href: '#proceso', spy: 'proceso' },
   { num: '03', texto: 'Sobre mí', href: '#sobre', spy: 'sobre' },
   { num: '04', texto: 'Contacto', href: '#contacto', spy: 'contacto' },
@@ -169,10 +209,8 @@ const [cierre1, cierre2] = g.cierre.split('\n');
         {g.aportes_cierre && <p class="lab-sub">{g.aportes_cierre}</p>}
       </header>
       <div class="cuerda-pista" data-cuerda-pista>
-        <svg class="cuerda-hilo" aria-hidden="true" data-hilo></svg>
         {aportes.map((a, i) => (
           <article class={`cuerda-carta tono-${['a', 'b', 'c'][i % 3]}`} data-carta>
-            <span class="cuerda-pasador" aria-hidden="true"></span>
             {a.foto && (
               <figure class="cuerda-foto">
                 <img src={optim(a.foto, 640)} alt={a.de ?? ''} loading="lazy" decoding="async" draggable="false" />
@@ -230,9 +268,16 @@ const [cierre1, cierre2] = g.cierre.split('\n');
       <h2 class="lab-titulo">TRABAJO</h2>
       <p class="lab-sub">Toca la foto por la derecha para ver la siguiente, por la izquierda para volver. «Ver proyecto» abre la ficha entera.</p>
     </header>
-    <div class="hist-pista">
+    <div class="archivo-filtros hist-filtros" role="group" aria-label="Filtrar por categoría">
+      <span class="filtro-et">DE QUÉ VA</span>
+      <button type="button" class="filtro activo" data-filtro="todo" aria-pressed="true">TODO</button>
+      {cats.map((c) => (
+        <button type="button" class="filtro" data-filtro={c.id} aria-pressed="false">{c.titulo}</button>
+      ))}
+    </div>
+    <div class="hist-pista" data-hist-pista>
       {historias.map(({ p, fotos }) => (
-        <article class="hist-carta" data-hist data-fotos={JSON.stringify(fotos.map((f) => optim(f, 900)))}>
+        <article class="hist-carta" data-hist data-cat={p.data.categoria} data-fotos={JSON.stringify(fotos.map((f) => optim(f, 900)))}>
           <div class="hist-marco">
             <img class="hist-img" src={optim(fotos[0], 900)} alt={p.data.titulo} loading="lazy" decoding="async" draggable="false" />
             {fotos.length > 1 && (
@@ -279,12 +324,12 @@ const [cierre1, cierre2] = g.cierre.split('\n');
     {FILAS.map((pesos, fi) => (
       <div class="mosaico-fila">
         {pesos.map((peso, ci) => {
-          const p = mosaico[fi * 3 + ci];
-          if (!p) return null;
+          const m = mosaico[fi * 3 + ci];
+          if (!m) return null;
           return (
-            <a class="mosaico-tile" href={`/proyectos/${p.id}/`} style={`flex:${peso}`}>
-              <img src={optim(p.data.portada, 1000)} alt={p.data.titulo} loading="lazy" decoding="async" />
-              <span class="mosaico-nombre">{p.data.titulo} — {tipoDe(p.data.tipo).titulo}</span>
+            <a class="mosaico-tile" href={`/proyectos/${m.p.id}/`} style={`flex:${peso}`}>
+              <img src={optim(m.f, 1000)} alt={m.p.data.titulo} loading="lazy" decoding="async" />
+              <span class="mosaico-nombre">{m.p.data.titulo} — {tipoDe(m.p.data.tipo).titulo}</span>
             </a>
           );
         })}
@@ -340,6 +385,34 @@ const [cierre1, cierre2] = g.cierre.split('\n');
       const sig = slides[(i + 1) % n];
       if (sig.complete && sig.naturalWidth > 0) ir((i + 1) % n);
     }, 4800);
+  })();
+
+  // ====================================================================
+  // Trabajo: filtrar por categoría (chips, submenú de la píldora y menú a pantalla completa)
+  // ====================================================================
+  (() => {
+    const cartas = Array.from(document.querySelectorAll<HTMLElement>('.hist-carta'));
+    const chips = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-filtro]'));
+    const MT = ['0px', '44px', '0px', '24px'];
+    const filtrar = (cat: string) => {
+      let i = 0;
+      cartas.forEach((c) => {
+        const ver = cat === 'todo' || c.dataset.cat === cat;
+        c.hidden = !ver;
+        if (ver) { c.style.setProperty('--mt', MT[i % 4]); i++; }
+      });
+      chips.forEach((b) => { const on = b.dataset.filtro === cat; b.classList.toggle('activo', on); b.setAttribute('aria-pressed', String(on)); });
+    };
+    chips.forEach((b) => b.addEventListener('click', () => filtrar(b.dataset.filtro ?? 'todo')));
+    // desde el submenú: filtra aquí mismo y baja a la sección (en la web real irían a /deportes/, /eventos/…)
+    document.querySelectorAll<HTMLAnchorElement>('.nc-sub a[data-cat], .menu-sub a[data-cat]').forEach((a) => {
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        filtrar(a.dataset.cat ?? 'todo');
+        setTimeout(() => document.getElementById('trabajo')?.scrollIntoView({ behavior: 'smooth' }), 60);
+      });
+    });
+    filtrar('todo');
   })();
 
   // ====================================================================
@@ -400,34 +473,17 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   const cuerda = document.querySelector<HTMLElement>('[data-cuerda]');
   const cuerdaPista = document.querySelector<HTMLElement>('[data-cuerda-pista]');
   const cartasCuerda = Array.from(document.querySelectorAll<HTMLElement>('[data-carta]'));
-  const hilo = document.querySelector<SVGSVGElement>('[data-hilo]');
   const pares = Array.from(document.querySelectorAll<HTMLElement>('[data-par]'));
 
-  // El hilo pasa por el pasador de cada tarjeta y las tarjetas giran SOBRE ese punto
+  // Se mide cuánto hay que recorrer de lado y se reserva esa altura para el scroll vertical
   let totalCuerda = 0;
   let anchoVentana = innerWidth;
-  const PIN_Y = -22;
   const medirCuerda = () => {
     if (!cuerda || !cuerdaPista) return;
     const caja = cuerda.querySelector<HTMLElement>('.cuerda-caja');
     const vh = caja?.offsetHeight ?? innerHeight - NAV();
     totalCuerda = Math.max(0, cuerdaPista.scrollWidth - innerWidth);
     cuerda.style.setProperty('--alto', `${totalCuerda + vh}px`);
-    if (!hilo) return;
-    const W = cuerdaPista.scrollWidth;
-    const H = cuerdaPista.offsetHeight;
-    hilo.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    hilo.setAttribute('width', String(W));
-    hilo.setAttribute('height', String(H));
-    const pts = cartasCuerda.map((c) => ({ x: c.offsetLeft + c.offsetWidth / 2, y: c.offsetTop + PIN_Y }));
-    if (!pts.length) return;
-    let d = `M0 ${pts[0].y - 8} Q ${pts[0].x * 0.5} ${pts[0].y + 14}, ${pts[0].x} ${pts[0].y}`;
-    for (let i = 0; i < pts.length - 1; i++) {
-      d += ` Q ${(pts[i].x + pts[i + 1].x) / 2} ${pts[i].y + 34}, ${pts[i + 1].x} ${pts[i + 1].y}`;
-    }
-    const u = pts[pts.length - 1];
-    d += ` Q ${(u.x + W) / 2} ${u.y + 16}, ${W} ${u.y - 6}`;
-    hilo.innerHTML = `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>`;
   };
   const muelle = cartasCuerda.map(() => ({ a: 0, v: 0 }));
   let xAnterior = 0;

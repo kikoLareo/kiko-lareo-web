@@ -4,7 +4,8 @@ import Firma from './Firma.astro';
 // tipografía al tamaño que se merece; el HTML de los enlaces está siempre
 // en la página (Google lo lee aunque el menú esté cerrado).
 // En subpáginas el logo lleva de vuelta a la portada.
-interface Enlace { num: string; texto: string; href: string; spy?: string }
+interface Sub { texto: string; href: string; cat?: string; n?: number }
+interface Enlace { num: string; texto: string; href: string; spy?: string; sub?: Sub[] }
 interface Props {
   variante?: 'portada' | 'subpagina';
   etiqueta?: string;
@@ -35,7 +36,17 @@ const ENLACES: Enlace[] = enlaces ?? [
       {variante === 'subpagina' && <a href="/" class="nc-atras" aria-label="Volver a la portada">←</a>}
       <a href={variante === 'portada' ? '#top' : '/'} class="nav-logo nc-logo" aria-label="Kiko Lareo, inicio"><Firma /></a>
       <ul class="nc-links">
-        {ENLACES.map((e) => (
+        {ENLACES.map((e) => e.sub?.length ? (
+          <li class="nc-tiene-sub">
+            <a href={e.href} data-spy={e.spy}>{e.texto}</a>
+            <button type="button" class="nc-caret" aria-label={`Ver ${e.texto.toLowerCase()} por categorías`} aria-expanded="false" data-nc-caret>▾</button>
+            <ul class="nc-sub" aria-label="Categorías">
+              {e.sub.map((x) => (
+                <li><a href={x.href} data-cat={x.cat}><span>{x.texto}</span>{x.n !== undefined && <i>{String(x.n).padStart(2, '0')}</i>}</a></li>
+              ))}
+            </ul>
+          </li>
+        ) : (
           <li><a href={e.href} data-spy={e.spy}>{e.texto}</a></li>
         ))}
       </ul>
@@ -79,6 +90,13 @@ const ENLACES: Enlace[] = enlaces ?? [
       {ENLACES.map((e) => (
         <li>
           <a href={e.href}><i>{e.num}</i><span>{e.texto}</span></a>
+          {e.sub?.length && (
+            <ul class="menu-sub">
+              {e.sub.map((x) => (
+                <li><a href={x.href} data-cat={x.cat}>{x.texto}{x.n !== undefined && <i>{String(x.n).padStart(2, '0')}</i>}</a></li>
+              ))}
+            </ul>
+          )}
         </li>
       ))}
     </ol>
@@ -88,3 +106,17 @@ const ENLACES: Enlace[] = enlaces ?? [
     <span>KIKO LAREO</span>
   </div>
 </div>
+
+<script>
+  // Submenú de categorías de la píldora: con ratón se abre al pasar por encima; con el dedo o el
+  // teclado, con la flechita. Se cierra al pulsar fuera o con Escape.
+  document.querySelectorAll<HTMLElement>('.nc-tiene-sub').forEach((li) => {
+    const btn = li.querySelector<HTMLButtonElement>('[data-nc-caret]');
+    if (!btn) return;
+    const pon = (abierto: boolean) => { li.classList.toggle('abierto', abierto); btn.setAttribute('aria-expanded', String(abierto)); };
+    btn.addEventListener('click', (e) => { e.stopPropagation(); pon(!li.classList.contains('abierto')); });
+    addEventListener('click', (e) => { if (!li.contains(e.target as Node)) pon(false); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') pon(false); });
+    li.querySelectorAll('.nc-sub a').forEach((a) => a.addEventListener('click', () => pon(false)));
+  });
+</script>
