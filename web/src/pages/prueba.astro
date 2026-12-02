@@ -69,12 +69,31 @@ const proceso = procesoP
 
 // ---- 0. Cabecera: fotos APAISADAS (que no son portadas) de varios proyectos, una tras otra
 const HERO_PROY = ['auara-x-cero-de-costa', 'djalminha-en-a-coruna', 'cabrio-fest', 'eclipse-en-el-vinedo-circular'];
-const slides: { src: string; titulo: string; href: string }[] = [];
-for (let ronda = 0; ronda < 2 && slides.length < 7; ronda++) {
+const fotosCab: { src: string; titulo: string; href: string }[] = [];
+for (let ronda = 0; ronda < 2 && fotosCab.length < 4; ronda++) {
   for (const id of HERO_PROY) {
     const p = proj(id);
     const f = tomar(p, ['ap']);
-    if (p && f) slides.push({ src: f, titulo: p.data.titulo, href: `/proyectos/${p.id}/` });
+    if (p && f && fotosCab.length < 4) fotosCab.push({ src: f, titulo: p.data.titulo, href: `/proyectos/${p.id}/` });
+  }
+}
+// Vídeos cortos, sin audio, ya recortados y ligeros (≈ 1 MB cada uno). Son trabajos que grabó el propio dueño.
+const VIDEOS_CAB = [
+  { id: 'coimbra-se-puso-la-bufanda', clip: '/img/uploads/coimbra-clip-08.mp4', poster: '/img/uploads/coimbra-clip-08.jpg' },
+  { id: 'torneo-padel-for-you', clip: '/img/uploads/for-you-hero.mp4', poster: '/img/uploads/for-you-hero.jpg' },
+  { id: 'coimbra-se-puso-la-bufanda', clip: '/img/uploads/coimbra-clip-09.mp4', poster: '/img/uploads/coimbra-clip-09.jpg' },
+];
+type Slide = { tipo: 'foto' | 'video'; src: string; poster?: string; titulo: string; href: string };
+// Foto, vídeo, foto, vídeo… (la primera SIEMPRE es foto: es la que se ve sin JS y con movimiento reducido)
+const slides: Slide[] = [];
+for (let i = 0; i < 7; i++) {
+  if (i % 2 === 0) {
+    const f = fotosCab[i / 2];
+    if (f) slides.push({ tipo: 'foto', ...f });
+  } else {
+    const v = VIDEOS_CAB[(i - 1) / 2];
+    const p = v && proj(v.id);
+    if (v && p) slides.push({ tipo: 'video', src: v.clip, poster: v.poster, titulo: p.data.titulo, href: `/proyectos/${p.id}/` });
   }
 }
 
@@ -161,11 +180,26 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   <!-- 0 · CABECERA: carrusel de fotos a pantalla completa; el nombre siempre encima -->
   <header class="cab" id="top" data-cab>
     <div class="cab-fondo">
-      {slides.map((s, i) => (
+      {slides.map((s, i) => s.tipo === 'video' ? (
+        <video
+          class="cab-slide"
+          muted
+          playsinline
+          preload="none"
+          poster={optim(s.poster, 1600)}
+          data-src={s.src}
+          data-tipo="video"
+          data-titulo={s.titulo}
+          data-href={s.href}
+          aria-hidden="true"
+          tabindex="-1"
+        ></video>
+      ) : (
         <img
           class={`cab-slide${i === 0 ? ' on' : ''}`}
           src={i === 0 ? optim(s.src, 2000) : undefined}
           data-src={optim(s.src, 2000)}
+          data-tipo="foto"
           data-titulo={s.titulo}
           data-href={s.href}
           alt=""
@@ -351,40 +385,68 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   const NAV = () => 70; // = --nav-h: la píldora flota, no ocupa sitio
 
   // ====================================================================
-  // 0 · Cabecera: las fotos se suceden solas; solo se descarga la siguiente
+  // 0 · Cabecera: fotos y vídeos se suceden solos; solo se descarga lo siguiente
   // ====================================================================
   (() => {
     const cab = document.querySelector<HTMLElement>('[data-cab]');
     if (!cab) return;
-    const slides = Array.from(cab.querySelectorAll<HTMLImageElement>('.cab-slide'));
+    const slides = Array.from(cab.querySelectorAll<HTMLElement>('.cab-slide'));
     const pie = cab.querySelector<HTMLAnchorElement>('[data-cab-pie]');
     const pn = cab.querySelector<HTMLElement>('[data-cab-n]');
     const pt = cab.querySelector<HTMLElement>('[data-cab-t]');
     const n = slides.length;
     if (n < 2 || quieto) return;
-    const cargar = (k: number) => { const im = slides[k]; if (im && !im.getAttribute('src') && im.dataset.src) im.src = im.dataset.src; };
+    // con «ahorro de datos» no se descargan vídeos: solo las fotos
+    const sinVideo = (navigator as any).connection?.saveData === true;
+    const util = slides.map((s) => !(sinVideo && s.dataset.tipo === 'video'));
+    const esVideo = (s: HTMLElement): s is HTMLVideoElement => s.dataset.tipo === 'video';
+    const cargar = (k: number) => {
+      const s = slides[k];
+      if (!s) return;
+      if (esVideo(s)) { if (!s.getAttribute('src') && s.dataset.src) { s.src = s.dataset.src; s.preload = 'auto'; s.load(); } }
+      else if (!s.getAttribute('src') && s.dataset.src) (s as HTMLImageElement).src = s.dataset.src;
+    };
+    const listo = (s: HTMLElement) => esVideo(s) ? s.readyState >= 3 : (s as HTMLImageElement).complete && (s as HTMLImageElement).naturalWidth > 0;
+    const siguiente = (desde: number) => { let k = (desde + 1) % n; while (!util[k]) k = (k + 1) % n; return k; };
     let i = 0;
     let visible = true;
-    cargar(1);
-    const ir = (k: number) => {
-      slides[i].classList.remove('on');
-      i = k;
-      cargar(i);
-      slides[i].classList.add('on');
-      cargar((i + 1) % n);
-      if (pie && pn && pt) {
-        pie.href = slides[i].dataset.href ?? '#';
-        pn.textContent = `(${String(i + 1).padStart(2, '0')}/${String(n).padStart(2, '0')})`;
-        pt.textContent = slides[i].dataset.titulo ?? '';
-      }
+    let temporizador = 0;
+    cargar(siguiente(0));
+
+    const programa = () => {
+      clearTimeout(temporizador);
+      const s = slides[i];
+      // una foto dura 4,8 s; un vídeo, lo que dure (máximo 9 s)
+      const ms = esVideo(s) ? Math.min(9, (s.duration && isFinite(s.duration) ? s.duration : 8)) * 1000 : 4800;
+      temporizador = window.setTimeout(avanza, ms);
     };
-    new IntersectionObserver((es) => { visible = es.some((e) => e.isIntersecting); }).observe(cab);
-    setInterval(() => {
-      if (!visible || document.hidden) return;
-      // no se pasa a una foto que aún no ha llegado
-      const sig = slides[(i + 1) % n];
-      if (sig.complete && sig.naturalWidth > 0) ir((i + 1) % n);
-    }, 4800);
+    const avanza = () => {
+      if (!visible || document.hidden) { temporizador = window.setTimeout(avanza, 800); return; }
+      const k = siguiente(i);
+      // no se pasa a algo que aún no ha llegado (se espera un poco más)
+      if (!listo(slides[k])) { cargar(k); temporizador = window.setTimeout(avanza, 600); return; }
+      const antes = slides[i];
+      antes.classList.remove('on');
+      if (esVideo(antes)) setTimeout(() => antes.pause(), 1300); // cuando ya se ha desvanecido
+      i = k;
+      const ahora = slides[i];
+      ahora.classList.add('on');
+      if (esVideo(ahora)) { ahora.currentTime = 0; ahora.play().catch(() => {}); }
+      cargar(siguiente(i));
+      if (pie && pn && pt) {
+        pie.href = ahora.dataset.href ?? '#';
+        pn.textContent = `(${String(i + 1).padStart(2, '0')}/${String(n).padStart(2, '0')})`;
+        pt.textContent = ahora.dataset.titulo ?? '';
+      }
+      programa();
+    };
+    // fuera de pantalla no se gasta nada: el vídeo se pausa y se reanuda al volver
+    new IntersectionObserver((es) => {
+      visible = es.some((e) => e.isIntersecting);
+      const s = slides[i];
+      if (esVideo(s)) { if (visible) s.play().catch(() => {}); else s.pause(); }
+    }).observe(cab);
+    programa();
   })();
 
   // ====================================================================
@@ -485,26 +547,35 @@ const [cierre1, cierre2] = g.cierre.split('\n');
     totalCuerda = Math.max(0, cuerdaPista.scrollWidth - innerWidth);
     cuerda.style.setProperty('--alto', `${totalCuerda + vh}px`);
   };
-  const muelle = cartasCuerda.map(() => ({ a: 0, v: 0 }));
+  const muelle = cartasCuerda.map(() => ({ a: 0, v: 0, g: 99 }));
   let xAnterior = 0;
-  const vis = { cuerda: false, pares: false };
+  const vis = { cuerda: false };
   let pendiente = false;
+  let ultimasPalabras = -1;
 
   const frame = () => {
     pendiente = false;
     const vw = innerWidth;
     const vh = innerHeight;
 
-    if (frase && palabras.length) {
-      const r = frase.getBoundingClientRect();
-      const t = clamp((vh * 0.92 - r.top) / (vh * 0.62));
+    // 1) LEER todo primero (así el navegador no recalcula la página entre lecturas)
+    const rFrase = frase && palabras.length ? frase.getBoundingClientRect() : null;
+    const rCuerda = cuerda && cuerdaPista && vis.cuerda ? cuerda.getBoundingClientRect() : null;
+
+    // 2) ESCRIBIR después, y solo lo que ha cambiado
+    if (rFrase) {
+      const t = clamp((vh * 0.92 - rFrase.top) / (vh * 0.62));
       const n = Math.round(t * palabras.length);
-      palabras.forEach((w, i) => w.classList.toggle('on', i < n));
+      if (n !== ultimasPalabras) {
+        const [de, a] = n > ultimasPalabras ? [Math.max(0, ultimasPalabras), n] : [n, ultimasPalabras];
+        for (let i = de; i < a; i++) palabras[i]?.classList.toggle('on', i < n);
+        if (ultimasPalabras < 0) palabras.forEach((w, i) => w.classList.toggle('on', i < n));
+        ultimasPalabras = n;
+      }
     }
 
-    if (cuerda && cuerdaPista && vis.cuerda) {
-      const r = cuerda.getBoundingClientRect();
-      const p = totalCuerda ? clamp(-(r.top - NAV()) / totalCuerda) : 0;
+    if (rCuerda && cuerdaPista) {
+      const p = totalCuerda ? clamp(-(rCuerda.top - NAV()) / totalCuerda) : 0;
       const x = -p * totalCuerda;
       cuerdaPista.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
       const vel = x - xAnterior;
@@ -520,17 +591,10 @@ const [cierre1, cierre2] = g.cierre.split('\n');
         m.v *= 0.86;
         m.a += m.v;
         if (Math.abs(m.v) > 0.01 || Math.abs(meta - m.a) > 0.05) sigue = true;
-        c.style.transform = `rotate(${(m.a + -u * 1.5).toFixed(2)}deg)`;
+        const giro = +(m.a + -u * 1.5).toFixed(1);
+        if (giro !== m.g) { m.g = giro; c.style.transform = `rotate(${giro}deg)`; }
       });
       if (sigue) pedir();
-    }
-
-    if (vis.pares) {
-      pares.forEach((par) => {
-        const r = par.getBoundingClientRect();
-        if (r.bottom < 0 || r.top > vh) return;
-        par.style.setProperty('--k', clamp((vh - r.top) / (vh + r.height)).toFixed(3));
-      });
     }
   };
   function pedir() {
@@ -548,7 +612,6 @@ const [cierre1, cierre2] = g.cierre.split('\n');
       ).observe(el);
     };
     ver(cuerda, 'cuerda');
-    pares.forEach((p) => ver(p, 'pares'));
     const ojoPares = new IntersectionObserver(
       (es) => es.forEach((e) => { if (e.isIntersecting) { (e.target as HTMLElement).classList.add('visible'); ojoPares.unobserve(e.target); } }),
       { threshold: 0.25 }

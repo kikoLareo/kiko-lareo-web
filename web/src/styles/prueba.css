@@ -53,6 +53,7 @@
 .cab-fondo { position: absolute; inset: 0; }
 .cab-slide {
   position: absolute;
+  background: #000;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -60,7 +61,9 @@
   opacity: 0;
   transition: opacity 1.3s ease;
 }
-.cab-slide.on { opacity: 1; animation: cab-zoom 7s ease-out forwards; }
+.cab-slide.on { opacity: 1; }
+/* el zoom lento solo en las fotos (un vídeo ya se mueve) */
+img.cab-slide.on { animation: cab-zoom 7s ease-out forwards; }
 @keyframes cab-zoom { from { transform: scale(1); } to { transform: scale(1.07); } }
 
 /* oscurece arriba y abajo para que el nombre se lea sobre cualquier foto */
@@ -69,13 +72,10 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(11, 11, 11, 0.5) 0%,
-    rgba(11, 11, 11, 0) 30%,
-    rgba(11, 11, 11, 0) 40%,
-    rgba(11, 11, 11, 0.72) 100%
-  );
+  /* una capa pareja de 30 % (para que el nombre se lea hasta sobre una calle blanca) + degradado arriba y abajo */
+  background:
+    linear-gradient(rgba(11, 11, 11, 0.3), rgba(11, 11, 11, 0.3)),
+    linear-gradient(180deg, rgba(11, 11, 11, 0.45) 0%, rgba(11, 11, 11, 0) 30%, rgba(11, 11, 11, 0) 45%, rgba(11, 11, 11, 0.7) 100%);
 }
 .cab-contenido {
   position: absolute;
@@ -102,7 +102,6 @@
   width: auto;
   max-width: 100%;
   color: var(--crema);
-  filter: drop-shadow(0 4px 30px rgba(0, 0, 0, 0.5));
 }
 .cab-pie {
   align-self: flex-end;
@@ -177,8 +176,10 @@
   width: var(--cw);
   display: flex;
   flex-direction: column;
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.22);
+  /* sombra PEQUEÑA: las grandes (blur de 40 px) pintaban el 45 % del trabajo del scroll */
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.18);
   outline: 1px solid rgba(127, 127, 127, 0.35);
+  will-change: transform; /* capa propia: se mece sin repintar */
 }
 .cuerda-foto { margin: 0; aspect-ratio: 5 / 4; overflow: hidden; background: #111; }
 .cuerda-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -229,14 +230,14 @@
   aspect-ratio: 4 / 3;
   object-fit: cover;
   border: 5px solid var(--crema);
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.2);
 }
 .rodaje-f-0 { left: 0; top: 0; transform: rotate(-3deg); }
 .rodaje-f-1 { right: 0; top: 18%; transform: rotate(2.5deg); }
 .rodaje-f-2 { left: 14%; bottom: 0; transform: rotate(-1deg); }
 .etapa-pasos { margin: 0; padding: 0; list-style: none; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; line-height: 1.7; }
 .etapa-pasos li::before { content: '▸ '; color: var(--rojo); }
-.etapa-final img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block; border: 5px solid var(--crema); box-shadow: 0 16px 34px rgba(0, 0, 0, 0.25); }
+.etapa-final img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block; border: 5px solid var(--crema); box-shadow: 0 5px 12px rgba(0, 0, 0, 0.2); }
 .flecha { width: 100%; height: 24px; align-self: center; margin-top: 60px; overflow: visible; }
 .flecha path { fill: none; stroke: var(--rojo); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 130; stroke-dashoffset: 130; }
 html.js .proceso:not(.visible) .etapa { opacity: 0; transform: translateY(26px); }
@@ -322,7 +323,7 @@ html:not(.js) .flecha path, .lab-quieto .flecha path { stroke-dashoffset: 0; }
 /* ---- 5 · Encuadres a pantalla completa -------------------------------- */
 
 .pares { display: flex; flex-direction: column; gap: 6px; }
-.par { --k: 0; position: relative; display: flex; gap: 6px; height: 100svh; min-height: 460px; overflow: hidden; }
+.par { position: relative; display: flex; gap: 6px; height: 100svh; min-height: 460px; overflow: hidden; }
 .par-foto:nth-of-type(1) { flex: var(--a) 1 0; }
 .par-foto:nth-of-type(2) { flex: var(--b) 1 0; }
 .par-foto { min-width: 0; min-height: 0; margin: 0; overflow: hidden; background: #111; clip-path: inset(0 0 0 0); }
@@ -331,8 +332,11 @@ html:not(.js) .flecha path, .lab-quieto .flecha path { stroke-dashoffset: 0; }
   height: 100%;
   object-fit: cover;
   display: block;
-  transform: scale(calc(1.22 - var(--k) * 0.22)) translateY(calc((var(--k) - 0.5) * var(--dir) * 70px));
 }
+/* Al entrar, cada foto se «asienta» (de un poco más grande a su tamaño) UNA vez. Antes se
+   recalculaba en cada fotograma del scroll y era lo que más pesaba después de las sombras. */
+html.js .par.visible .par-foto img { animation: par-asienta 1.5s cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+@keyframes par-asienta { from { transform: scale(1.14); } to { transform: scale(1); } }
 .par-pie {
   position: absolute;
   left: 0;
@@ -418,7 +422,6 @@ html.js .par .par-foto + .par-foto { transition-delay: 0.18s; }
   .flecha { width: 64px; margin: 0 auto; transform: rotate(90deg); }
   .rodaje-fotos { aspect-ratio: 1 / 0.9; }
   .par { flex-direction: column; }
-  .par-foto img { transform: scale(calc(1.15 - var(--k) * 0.15)); }
   .mosaico-fila { flex-wrap: wrap; height: auto; }
   .mosaico-tile { flex: 1 1 calc(50% - 3px) !important; height: 38vh; }
   /* Trabajo: una fila que se desliza de lado (un proyecto tras otro); tocar pasa de foto */
@@ -436,7 +439,7 @@ html.js .par .par-foto + .par-foto { transition-delay: 0.18s; }
 }
 
 /* ---- Quieto: sin movimiento o sin JS ------------------------------------- */
-.lab-quieto .cab-slide.on, html:not(.js) .cab-slide.on { animation: none; }
+.lab-quieto img.cab-slide.on, html:not(.js) img.cab-slide.on { animation: none; }
 .lab-quieto .cuerda, html:not(.js) .cuerda { height: auto; }
 .lab-quieto .cuerda-caja, html:not(.js) .cuerda-caja { position: static; height: auto; overflow: visible; padding: 60px 0; }
 .lab-quieto .cuerda-pista, html:not(.js) .cuerda-pista { width: auto; overflow-x: auto; transform: none !important; padding-bottom: 24px; }
