@@ -137,6 +137,7 @@ collections:
           - { label: "Un poco abajo", value: "50% 75%" }
           - { label: "Abajo", value: "50% 100%" }
       - { name: portada_clip, label: "Portada en vídeo (opcional)", widget: file, required: false, hint: "MP4 corto (H.264, sin sonido, ideal de 5 a 15 segundos y por debajo de ~15 MB). Se reproduce solo y en bucle en la cabecera del proyecto. La «Foto de portada» de arriba sigue siendo obligatoria: sale en las tarjetas y al compartir el enlace, y hace de fotograma mientras carga el vídeo." }
+      - { name: cabecera, label: "Foto para la cabecera de la portada (opcional)", widget: image, required: false, hint: "Si eliges una foto APAISADA (horizontal) aquí, este proyecto sale en el carrusel de la cabecera de la portada, a pantalla completa. Los más recientes primero. Déjalo vacío si no quieres que salga. No hace falta que sea la portada: elige la que más impacto tenga." }
       - name: fotos
         label: "Fotos sin pie"
         widget: list

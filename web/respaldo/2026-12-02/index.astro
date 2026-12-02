@@ -1,0 +1,488 @@
+---
+import { getCollection } from 'astro:content';
+import { proyectosVisibles, fotosVisibles } from '../lib/contenido';
+import Base from '../layouts/Base.astro';
+import FirmaApilada from '../components/FirmaApilada.astro';
+import Nav from '../components/Nav.astro';
+import Slot from '../components/Slot.astro';
+import TiraCategoria from '../components/TiraCategoria.astro';
+import type { Item } from '../components/TiraCategoria.astro';
+import { CATEGORIAS } from '../lib/categorias';
+import { codigoArchivo } from '../lib/archivo';
+import { optim } from '../lib/imagen';
+import { negocioLocal } from '../lib/seo';
+
+const [ajustes] = await getCollection('paginas');
+const g = ajustes.data;
+// Secciones encendidas/apagadas desde el panel (todas encendidas por defecto)
+const s = g.secciones;
+
+const jsonLd = [
+  negocioLocal(Astro.site!, {
+    email: g.email,
+    telefono: g.telefono,
+    direccion: g.direccion,
+    redes: g.redes,
+    imagen: g.seo.imagen_compartir ?? g.hero_imagen,
+  }),
+];
+
+const fotos = await fotosVisibles();
+const proyectos = await proyectosVisibles();
+
+// Por categoría: una tira con TODAS las fotos de sus proyectos (galería y fotos
+// sueltas del proyecto) más las fotos sueltas de la categoría. Se reparten en
+// rondas —una de cada proyecto, luego otra de cada uno— para que no salgan
+// treinta seguidas del mismo trabajo. La portada de cada proyecto no entra
+// (ya sale arriba, en su tarjeta), salvo que sea la única foto que tiene.
+const MAX_TIRA = 40;
+
+const secciones = CATEGORIAS.map((cat) => {
+  const ultimoProyecto = proyectos.find((p) => p.data.categoria === cat.id);
+
+  const grupos: Item[][] = proyectos
+    .filter((p) => p.data.categoria === cat.id)
+    .map((p) => {
+      const d = p.data;
+      const propias = [
+        ...d.bloques.flatMap((b) => b.fotos).map((f) => ({ src: f, pie: undefined as string | undefined })),
+        ...d.galeria.filter((g) => g.imagen && !g.clip).map((g) => ({ src: g.imagen!, pie: g.etiqueta })),
+        ...d.fotos.map((f) => ({ src: f, pie: undefined as string | undefined })),
+      ].filter((f, i, todas) => f.src !== d.portada && todas.findIndex((x) => x.src === f.src) === i); // sin la portada (ya sale en su tarjeta) y sin repetidas
+      const lista = propias.length ? propias : d.portada ? [{ src: d.portada, pie: undefined }] : [];
+      return lista.map((f, n) => ({
+        src: f.src,
+        alt: f.pie ?? `${d.titulo} — foto ${n + 1}`,
+        href: `/proyectos/${p.id}/`,
+        titulo: d.titulo,
+        sub: `${d.cliente} · ${d.anio}`,
+        verbo: 'VER PROYECTO',
+      }));
+    });
+
+  grupos.push(
+    fotos
+      .filter((f) => f.data.categoria === cat.id && f.data.imagen)
+      .map((f) => ({
+        src: f.data.imagen!,
+        alt: f.data.alt ?? f.data.titulo,
+        href: `/${cat.id}/`,
+        titulo: f.data.titulo,
+        sub: cat.titulo,
+        verbo: 'VER TODO',
+      }))
+  );
+
+  const vistas = new Set<string>();
+  const tira: Item[] = [];
+  for (let ronda = 0; tira.length < MAX_TIRA; ronda++) {
+    let alguna = false;
+    for (const g of grupos) {
+      const it = g[ronda];
+      if (!it) continue;
+      alguna = true;
+      if (vistas.has(it.src)) continue;
+      vistas.add(it.src);
+      tira.push(it);
+      if (tira.length >= MAX_TIRA) break;
+    }
+    if (!alguna) break;
+  }
+
+  return { cat, tira, ultimoProyecto };
+});
+
+const marquesina = `${g.marquesina.trim()} `;
+
+// Selección de proyectos de portada: los marcados como destacados o,
+// si no hay ninguno, los más recientes (máximo 6).
+const marcados = proyectos.filter((p) => p.data.destacado);
+const seleccion = (marcados.length ? marcados : proyectos).slice(0, 6);
+
+const codigo = (p: (typeof proyectos)[number]) => codigoArchivo(p, proyectos);
+
+// Manifiesto: la última palabra de la segunda línea se acentúa en rojo
+const maniPalabras = g.manifiesto.despues.trim().split(' ');
+const maniUltima = maniPalabras.pop();
+const maniResto = maniPalabras.join(' ');
+
+const [cierre1, cierre2] = g.cierre.split('\n');
+
+---
+
+<Base
+  title="Kiko Lareo — Fotógrafo y Videógrafo en A Coruña, Galicia"
+  description={g.seo.descripcion}
+  ogImage={g.seo.imagen_compartir ?? g.hero_imagen}
+  jsonLd={jsonLd}
+>
+
+<Nav />
+
+<!-- Hero: foto de fondo a sangre completa, dentro de las letras (máscara)
+     o con la foto en tarjeta. El titular es el concepto de la marca. -->
+{g.hero_estilo === 'fondo' && g.hero_imagen ? (
+  <header id="top" class="hero-bg">
+    <div class="bg"><Slot imagen={g.hero_imagen} etiqueta="" ancho={2000} prioridad /></div>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="contenido">
+      <div class="hero-meta">
+        <div set:html={g.claim_izquierda.replace(/\n/g, '<br>')} />
+        <div class="right" set:html={g.claim_derecha.replace(/\n/g, '<br>')} />
+      </div>
+      <h1 class="hero-title">
+        <span class="sr-only">Kiko Lareo, fotógrafo y videógrafo en A Coruña — </span>
+        <FirmaApilada class="hero-firma" />
+      </h1>
+    </div>
+  </header>
+) : g.hero_estilo === 'letras' && g.hero_imagen ? (
+  <header id="top" class="hero-split">
+    <div class="izq">
+      <div class="hero-meta">
+        <div set:html={g.claim_izquierda.replace(/\n/g, '<br>')} />
+        <div class="right" set:html={g.claim_derecha.replace(/\n/g, '<br>')} />
+      </div>
+      <h1 class="hero-title mask">
+        <span class="sr-only">Kiko Lareo, fotógrafo y videógrafo en A Coruña — </span>
+        <FirmaApilada class="hero-firma" foto={optim(g.hero_imagen, 1400)} />
+      </h1>
+    </div>
+    <div class="der">
+      <Slot imagen={g.hero_imagen} etiqueta="" ancho={1400} prioridad />
+    </div>
+  </header>
+) : (
+  <header id="top" class="hero">
+    <div class="hero-meta">
+      <div set:html={g.claim_izquierda.replace(/\n/g, '<br>')} />
+      <div class="right" set:html={g.claim_derecha.replace(/\n/g, '<br>')} />
+    </div>
+    <h1 class="hero-title">
+        <span class="sr-only">Kiko Lareo, fotógrafo y videógrafo en A Coruña — </span>
+        <FirmaApilada class="hero-firma" />
+      </h1>
+    <div class="hero-media">
+      <div>
+        <Slot imagen={g.hero_imagen} etiqueta="Foto principal — súbela desde el panel (Páginas → Portada)" />
+      </div>
+    </div>
+  </header>
+)}
+
+<!-- Marquesina -->
+{s.marquesina && (
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-inner">
+      <span>{marquesina}</span><span>{marquesina}</span>
+    </div>
+  </div>
+)}
+
+<!-- Accesos rápidos -->
+{s.categorias && (
+  <div class="quicklinks">
+    {CATEGORIAS.map((c) => (
+      <a href={`#${c.id}`}>({c.num}) {c.titulo}</a>
+    ))}
+  </div>
+)}
+
+<main id="contenido">
+<div id="trabajo"></div>
+
+<!-- Selección de proyectos: numerados como archivo y con su frase propia -->
+{s.proyectos && seleccion.length > 0 && (
+  <section class="featured" id="proyectos">
+    <div class="cat-header first">
+      <span class="cat-num">(SELECCIÓN)</span>
+      <h2 class="cat-title" style="margin:0">PROYECTOS</h2>
+      <div class="cat-aside-group">
+        <a href="/trabajo/" class="link">VER TODOS LOS PROYECTOS →</a>
+      </div>
+    </div>
+    <div class="featured-grid">
+      {seleccion.map((p) => (
+        <a href={`/proyectos/${p.id}/`} class="featured-card reveal">
+          <div class="cover" style={`view-transition-name: proyecto-${p.id}`}>
+            <Slot imagen={p.data.portada} posicion={p.data.portada_encuadre} alt={`${p.data.titulo} — ${p.data.cliente}`} etiqueta={`Portada de ${p.data.titulo}`} />
+          </div>
+          <div class="featured-code">
+            [ {codigo(p)} ] / {p.data.categoria.toUpperCase()}{p.data.localidad ? ` / ${p.data.localidad.toUpperCase()}` : ''}
+          </div>
+          <div class="featured-title">{p.data.titular}</div>
+          <div class="featured-meta">{p.data.cliente} · {p.data.anio}</div>
+          <span class="ir-proyecto">VER PROYECTO →</span>
+        </a>
+      ))}
+    </div>
+  </section>
+)}
+
+{s.categorias && secciones.map(({ cat, tira, ultimoProyecto }, i) => (
+  <section id={cat.id}>
+    <div class={`cat-header reveal${i === 0 && !(s.proyectos && seleccion.length) ? ' first' : ''}`}>
+      <span class="cat-num">({cat.num})</span>
+      <h2 class="cat-title" style="margin:0">{cat.titulo}</h2>
+      <div class="cat-aside-group">
+        {ultimoProyecto && (
+          <a href={`/proyectos/${ultimoProyecto.id}/`} class="link">
+            VER PROYECTO: {ultimoProyecto.data.titulo.toUpperCase()} →
+          </a>
+        )}
+        <a href={`/${cat.id}/`} class="link">VER TODO →</a>
+      </div>
+    </div>
+    {tira.length > 0 ? (
+      <TiraCategoria items={tira} nombre={cat.titulo.toLowerCase()} />
+    ) : (
+      <div class="tira" style="padding:8px 40px 56px"><div style="height:380px"><Slot etiqueta={`${cat.titulo} — aún sin fotos`} /></div></div>
+    )}
+  </section>
+))}
+
+<!-- Manifiesto: se revela al llegar con el scroll -->
+{s.manifiesto && (
+  <section class="manifiesto" data-encender>
+    <p class="mani-linea">{g.manifiesto.antes}</p>
+    <p class="mani-linea mani-dos">
+      {maniResto} <span class="mani-acento">{maniUltima}</span>
+    </p>
+  </section>
+)}
+
+<!-- Reel -->
+{s.reel && (
+  <section class="reel reveal">
+    <div class="reel-header">
+      <span class="reel-title">{g.reel.titulo}</span>
+      <span class="reel-label">{g.reel.etiqueta}</span>
+    </div>
+    <div class="reel-media">
+      <Slot imagen={g.reel.imagen} etiqueta="Fotograma del reel — aquí se incrusta el vídeo" />
+      <div class="play-overlay"><div class="play-btn">PLAY</div></div>
+    </div>
+  </section>
+)}
+
+<!-- Sobre mí -->
+{s.sobre_mi && (
+<section id="sobre" class="about reveal">
+  <div class="about-photo"><Slot imagen={g.sobre_mi.retrato} etiqueta="Retrato de Kiko" /></div>
+  <div>
+    <h2 class="section-title" style="margin:0">SOBRE MÍ</h2>
+    {g.sobre_mi.parrafos.map((p) => <p>{p}</p>)}
+    <div class="about-stats">
+      {g.sobre_mi.stats.map((cifra) => (
+        <div>{cifra.linea1}<br>{cifra.linea2}</div>
+      ))}
+    </div>
+  </div>
+</section>
+)}
+
+<!-- Qué aporto: las maneras de entrar en un proyecto, sin lista cerrada -->
+{s.aportes && (
+<section id="servicios" class="services reveal">
+  {g.aportes.length > 0 ? (
+    <>
+      <h2 class="section-title">PUEDO ENTRAR EN UN PROYECTO PARA…</h2>
+      {g.aportes.map((a, i) => (
+        <div class="service-row">
+          <span class="aporte-titulo"><span class="aporte-num">0{i + 1}</span> {a.titulo}</span>
+          <span class="aporte-texto">{a.texto}</span>
+        </div>
+      ))}
+      {g.aportes_cierre && <p class="aportes-cierre">{g.aportes_cierre}</p>}
+    </>
+  ) : (
+    <>
+      <h2 class="section-title">SERVICIOS</h2>
+      {g.servicios.map((srv) => (
+        <div class="service-row"><span>{srv.nombre}</span><span class="tag">{srv.tag}</span></div>
+      ))}
+    </>
+  )}
+</section>
+)}
+
+<!-- Clientes -->
+{s.clientes && (
+  <section class="clients reveal">
+    <div class="clients-label">HAN CONFIADO EN MÍ</div>
+    <div class="clients-list">
+      {g.clientes.map((c) => <span>{c}</span>)}
+    </div>
+  </section>
+)}
+
+<!-- Contacto -->
+<section id="contacto" class="contact">
+  <h2 class="contact-title" style="margin:0">HABLEMOS</h2>
+  <div class="contact-grid">
+    <div>
+      <a href={`mailto:${g.email}`} class="contact-email">{g.email}</a>
+      <div class="contact-socials">
+        {g.redes.map((r) => (
+          <a href={r.url || '#'} target="_blank" rel="noopener">{r.nombre.toUpperCase()} ↗</a>
+        ))}
+      </div>
+    </div>
+    <form
+      class="contact-form"
+      name="brief"
+      method="POST"
+      action="/gracias/"
+      data-netlify="true"
+      netlify-honeypot="bot-field"
+    >
+      <input type="hidden" name="form-name" value="brief" />
+      <p class="oculto" aria-hidden="true">
+        <label>No rellenes este campo: <input name="bot-field" tabindex="-1" autocomplete="off" /></label>
+      </p>
+
+      <fieldset class="brief-grupo">
+        <legend>¿QUÉ QUIERES HACER?</legend>
+        <div class="chips">
+          {['LANZAR ALGO', 'CREAR CONTENIDO', 'ORGANIZAR UN EVENTO', 'MEJORAR MI MARCA', 'TODAVÍA NO LO SÉ'].map((op) => (
+            <label class="chip">
+              <input type="radio" name="objetivo" value={op} />
+              <span>{op}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset class="brief-grupo">
+        <legend>¿EN QUÉ PUNTO ESTÁ?</legend>
+        <div class="chips">
+          {['ES SOLO UNA IDEA', 'YA ESTAMOS EN ELLO', 'LO NECESITAMOS PRONTO'].map((op) => (
+            <label class="chip">
+              <input type="radio" name="momento" value={op} />
+              <span>{op}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <input type="text" name="nombre" placeholder="Nombre" aria-label="Nombre" required />
+      <input type="email" name="email" placeholder="Email" aria-label="Email" required />
+      <textarea name="mensaje" placeholder="Cuéntamelo como te salga" aria-label="Cuéntamelo como te salga" rows="3" required></textarea>
+      <label class="consent">
+        <input type="checkbox" name="consentimiento" value="sí" required />
+        <span>He leído y acepto la <a href="/privacidad/">política de privacidad</a>.</span>
+      </label>
+      <button type="submit">VAMOS A DARLE FORMA →</button>
+    </form>
+  </div>
+  <a href={`mailto:${g.email}`} class="cierre-cta">
+    <span>{cierre1}</span>
+    {cierre2 && <span>{cierre2} →</span>}
+  </a>
+  <div class="registro">
+    <span>KIKO LAREO ─────────── HISTORIAS CON LUZ</span>
+    <span><span class="rec" aria-hidden="true">●</span> REC / KL_ARCHIVE</span>
+  </div>
+  <div class="contact-footer">
+    <span>© {new Date().getFullYear()} KIKO LAREO</span>
+    <span class="footer-legal">
+      <a href="/aviso-legal/">AVISO LEGAL</a>
+      <a href="/privacidad/">PRIVACIDAD</a>
+    </span>
+    <span>{g.localizacion}</span>
+  </div>
+</section>
+</main>
+
+<script>
+  // El texto se enciende palabra a palabra al bajar, al ritmo al que lee
+  // la persona. Sin JS el texto ya sale entero (el CSS solo apaga las
+  // palabras cuando existe la clase .encender, que se pone aquí).
+  const bloques = Array.from(document.querySelectorAll<HTMLElement>('[data-encender]'));
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (bloques.length && !reduce) {
+    const todas: HTMLElement[][] = [];
+
+    bloques.forEach((bloque) => {
+      bloque.classList.add('encender');
+      const palabras: HTMLElement[] = [];
+      // Recorre solo los nodos de texto: así respeta los <span> de acento
+      const paso = document.createTreeWalker(bloque, NodeFilter.SHOW_TEXT);
+      const textos: Text[] = [];
+      let n: Node | null;
+      while ((n = paso.nextNode())) if (n.textContent?.trim()) textos.push(n as Text);
+
+      textos.forEach((t) => {
+        const frag = document.createDocumentFragment();
+        (t.textContent ?? '').split(/(\s+)/).forEach((trozo) => {
+          if (!trozo.trim()) { frag.appendChild(document.createTextNode(trozo)); return; }
+          const s = document.createElement('span');
+          s.className = 'pal';
+          if ((t.parentElement as HTMLElement)?.classList.contains('mani-acento')) s.classList.add('mani-acento');
+          s.textContent = trozo;
+          frag.appendChild(s);
+          palabras.push(s);
+        });
+        t.replaceWith(frag);
+      });
+      todas.push(palabras);
+    });
+
+    // Cuántas palabras llevaba encendidas cada bloque la última vez. Sin esto
+    // se reescribía la clase de TODAS las palabras en cada scroll, aunque no
+    // hubiera cambiado ninguna: mucho trabajo para nada y scroll pastoso.
+    const previo = bloques.map(() => -1);
+
+    const mirar = () => {
+      const alto = innerHeight || 800;
+      bloques.forEach((bloque, b) => {
+        const caja = bloque.getBoundingClientRect();
+        // 0 cuando el bloque entra por abajo; 1 cuando llega a media pantalla
+        let t = (alto - caja.top) / (alto * 0.62);
+        t = Math.max(0, Math.min(1, t));
+        const corte = Math.round(t * todas[b].length);
+        if (corte === previo[b]) return;
+        // Solo se tocan las palabras que cambian de estado
+        const desde = Math.min(corte, previo[b] < 0 ? 0 : previo[b]);
+        const hasta = Math.max(corte, previo[b]);
+        for (let i = desde; i < hasta; i++) todas[b][i]?.classList.toggle('on', i < corte);
+        previo[b] = corte;
+      });
+    };
+
+    // Una pasada por fotograma, no una por evento de scroll
+    let pedido = false;
+    const alFotograma = () => {
+      if (pedido) return;
+      pedido = true;
+      requestAnimationFrame(() => { pedido = false; mirar(); });
+    };
+    addEventListener('scroll', alFotograma, { passive: true });
+    addEventListener('resize', alFotograma, { passive: true });
+    mirar();
+  }
+
+  // Tipografía cinética: el único momento de movimiento fuerte de la
+  // portada, en la llamada final. Se parten las letras en <span> para
+  // poder moverlas; el texto leído en voz alta no cambia porque el
+  // enlace conserva su etiqueta accesible.
+  const cta = document.querySelector<HTMLElement>('.cierre-cta');
+  if (cta) {
+    cta.setAttribute('aria-label', cta.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+    cta.querySelectorAll<HTMLElement>('span').forEach((linea) => {
+      const texto = linea.textContent ?? '';
+      linea.textContent = '';
+      linea.setAttribute('aria-hidden', 'true');
+      for (const c of texto) {
+        if (c === ' ') { linea.appendChild(document.createTextNode(' ')); continue; }
+        const s = document.createElement('span');
+        s.className = 'ltr';
+        s.textContent = c;
+        linea.appendChild(s);
+      }
+    });
+  }
+</script>
+
+</Base>

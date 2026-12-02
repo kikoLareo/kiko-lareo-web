@@ -39,6 +39,7 @@ descripcion_seo: >-
   Casa de Outeiro, en Quiroga (Ribeira Sacra, Lugo), con violín en directo
   durante la totalidad. Grabación de vídeo por Kiko Lareo, videógrafo en A
   Coruña y Galicia.
+cabecera: "/img/uploads/eclipse-violin.jpg"
 portada: /img/uploads/eclipse-totalidad.jpg
 galeria:
   - etiqueta: QUIROGA — El violín al atardecer

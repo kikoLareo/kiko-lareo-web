@@ -75,6 +75,9 @@ const proyectos = defineCollection({
     // cabecera del proyecto. `portada` (la foto) sigue siendo obligatoria: es el fotograma de
     // espera, la que salen en las tarjetas y al compartir el enlace.
     portada_clip: z.string().optional(),
+    // Foto APAISADA para el carrusel de la cabecera de la portada. Si se rellena, el proyecto sale ahí (los más
+    // recientes primero). Puede ser cualquiera de sus fotos; si se deja vacía, no sale en la cabecera.
+    cabecera: z.string().optional(),
     // Galería mixta: cada pieza puede ser una foto, un clip de vídeo
     // subido (MP4 corto) o ambos (la imagen hace de fotograma de espera)
     galeria: z

@@ -18,6 +18,7 @@ descripcion_seo: >-
   Sesión de fotos en Studio Follow para la sudadera que Cero de Costa ha hecho
   con Auara: dos modelos, botellas de agua y un mapa de África en la espalda.
   Fotografía e iluminación de Kiko Lareo.
+cabecera: "/img/uploads/auara-3331.jpg"
 portada: /img/uploads/auara-3373.jpg
 bloques:
   - estilo: composicion

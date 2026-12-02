@@ -9,6 +9,7 @@ import { proyectosVisibles } from '../lib/contenido';
 import Base from '../layouts/Base.astro';
 import Nav from '../components/Nav.astro';
 import FirmaApilada from '../components/FirmaApilada.astro';
+import Slot from '../components/Slot.astro';
 import CarruselMontra from '../components/CarruselMontra.astro';
 import type { ItemMontra } from '../components/CarruselMontra.astro';
 import { optim, dimensiones } from '../lib/imagen';
@@ -19,6 +20,8 @@ import '../styles/prueba.css';
 const [ajustes] = await getCollection('paginas');
 const g = ajustes.data;
 const proyectos = await proyectosVisibles();
+// Secciones encendidas/apagadas desde el panel (las mismas casillas que tenía la portada anterior)
+const sec = g.secciones;
 const portadas = proyectos.filter((p) => p.data.portada);
 const proj = (id: string) => proyectos.find((x) => x.id === id);
 
@@ -54,11 +57,25 @@ const tomar = (p: (typeof proyectos)[number] | undefined, orden: Forma[] = ['ap'
   return null;
 };
 
-// ---- 3. Proceso: de la idea al resultado, con las palabras y las fotos reales de VARIOS trabajos
-// (solo los que tienen idea y pasos escritos). Se elige uno con las pestañas.
-const PROCESO_PROY = ['coimbra-se-puso-la-bufanda', 'cabrio-fest', 'djalminha-en-a-coruna', '9louro-en-arteixo'];
-const procesos = PROCESO_PROY.map((id) => proj(id))
-  .filter((p): p is NonNullable<typeof p> => !!p && !!p.data.idea && p.data.ejecucion.length > 0)
+const recientes = [...portadas].sort((x, y) => y.data.fecha.valueOf() - x.data.fecha.valueOf());
+
+// ---- 0. Cabecera: SOLO FOTOS (los vídeos no arrancaban en el móvil y se quitaron, 02/12/2026).
+// Las elige el dueño desde el panel (campo «Foto para la cabecera»), los proyectos más recientes primero.
+// Si hay menos de 4, se completa con fotos apaisadas de los últimos trabajos.
+type Slide = { src: string; titulo: string; href: string };
+const slides: Slide[] = [];
+const alta = (p: (typeof proyectos)[number], src: string) => { usadas.add(src); slides.push({ src, titulo: p.data.titulo, href: `/proyectos/${p.id}/` }); };
+const N_CAB = 6;
+for (const p of recientes) if (p.data.cabecera && slides.length < N_CAB) alta(p, p.data.cabecera);
+for (let ronda = 0; slides.length < 4 && ronda < 2; ronda++) {
+  for (const p of recientes) { if (slides.length >= 4) break; const f = tomar(p, ['ap']); if (f) alta(p, f); }
+}
+
+// ---- 3. Proceso: de la idea al resultado, con las palabras y las fotos reales de VARIOS trabajos.
+// Salen solos los que tienen idea y pasos escritos (los 5 más recientes). Se elige uno con las pestañas.
+const procesos = recientes
+  .filter((p) => !!p.data.idea && p.data.ejecucion.length > 0)
+  .slice(0, 5)
   .map((p) => {
     const posters = p.data.galeria.filter((c) => c.clip && c.imagen).map((c) => c.imagen!);
     const rodaje = posters.length >= 3 ? posters.slice(0, 3) : [tomar(p), tomar(p), tomar(p)].filter(Boolean) as string[];
@@ -71,55 +88,26 @@ const procesos = PROCESO_PROY.map((id) => proj(id))
     };
   });
 
-// ---- 0. Cabecera: fotos APAISADAS (que no son portadas) de varios proyectos, una tras otra
-const HERO_PROY = ['auara-x-cero-de-costa', 'djalminha-en-a-coruna', 'cabrio-fest', 'eclipse-en-el-vinedo-circular'];
-const fotosCab: { src: string; titulo: string; href: string }[] = [];
-for (let ronda = 0; ronda < 2 && fotosCab.length < 4; ronda++) {
-  for (const id of HERO_PROY) {
-    const p = proj(id);
-    const f = tomar(p, ['ap']);
-    if (p && f && fotosCab.length < 4) fotosCab.push({ src: f, titulo: p.data.titulo, href: `/proyectos/${p.id}/` });
-  }
-}
-// Vídeos cortos, sin audio, ya recortados y ligeros (≈ 1 MB cada uno). Son trabajos que grabó el propio dueño.
-const VIDEOS_CAB = [
-  { id: 'coimbra-se-puso-la-bufanda', clip: '/img/uploads/coimbra-clip-08.mp4', poster: '/img/uploads/coimbra-clip-08.jpg' },
-  { id: 'torneo-padel-for-you', clip: '/img/uploads/for-you-hero.mp4', poster: '/img/uploads/for-you-hero.jpg' },
-  { id: 'coimbra-se-puso-la-bufanda', clip: '/img/uploads/coimbra-clip-09.mp4', poster: '/img/uploads/coimbra-clip-09.jpg' },
-];
-type Slide = { tipo: 'foto' | 'video'; src: string; poster?: string; titulo: string; href: string };
-// Foto, vídeo, foto, vídeo… (la primera SIEMPRE es foto: es la que se ve sin JS y con movimiento reducido)
-const slides: Slide[] = [];
-for (let i = 0; i < 7; i++) {
-  if (i % 2 === 0) {
-    const f = fotosCab[i / 2];
-    if (f) slides.push({ tipo: 'foto', ...f });
-  } else {
-    const v = VIDEOS_CAB[(i - 1) / 2];
-    const p = v && proj(v.id);
-    if (v && p) slides.push({ tipo: 'video', src: v.clip, poster: v.poster, titulo: p.data.titulo, href: `/proyectos/${p.id}/` });
-  }
-}
-
 // ---- 2. «Lo que aporto»: cada tarjeta con una foto distinta de un trabajo
-const FOTO_APORTE = ['bergantinos-campeon-en-noia', 'auara-x-cero-de-costa', 'cabrio-fest', 'djalminha-en-a-coruna'];
 const aportes = g.aportes.map((a, i) => {
-  const p = proj(FOTO_APORTE[i]);
-  return { ...a, foto: tomar(p), de: p?.data.titulo };
+  // una foto de un trabajo reciente distinto para cada tarjeta
+  for (let k = 0; k < recientes.length; k++) {
+    const p = recientes[(i * 2 + k) % recientes.length];
+    const foto = tomar(p);
+    if (foto) return { ...a, foto, de: p.data.titulo };
+  }
+  return { ...a, foto: null as string | null, de: undefined as string | undefined };
 });
 
 // ---- 5. Encuadres a pantalla completa: parejas de fotos de proyectos concretos (sirven las verticales)
-const PARES: { id: string; ancho: [number, number] }[] = [
-  { id: 'auara-x-cero-de-costa', ancho: [62, 38] },
-  { id: 'nano-mz-en-filomatic', ancho: [38, 62] },
-  { id: 'bergantinos-sestao', ancho: [58, 42] },
-];
-const pares = PARES.map((cfg) => {
-  const p = proj(cfg.id);
+const ANCHOS: [number, number][] = [[62, 38], [38, 62], [58, 42]];
+const pares: { p: (typeof proyectos)[number]; a: string; b: string; ancho: [number, number] }[] = [];
+for (const p of recientes) {
+  if (pares.length >= 3) break;
   const a = tomar(p, ['vert', 'cuad', 'ap']);
   const b = tomar(p, ['vert', 'cuad', 'ap']);
-  return p && a && b ? { p, a, b, ancho: cfg.ancho } : null;
-}).filter(Boolean) as { p: (typeof proyectos)[number]; a: string; b: string; ancho: [number, number] }[];
+  if (a && b) pares.push({ p, a, b, ancho: ANCHOS[pares.length] });
+}
 
 // ---- 6. «Mis últimos proyectos»: las portadas de los 6 trabajos más recientes (sus caras), en dos filas
 // de pesos distintos (nunca dos celdas iguales seguidas). Va ANTES de las categorías.
@@ -216,26 +204,11 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   <!-- 0 · CABECERA: carrusel de fotos a pantalla completa; el nombre siempre encima -->
   <header class="cab" id="top" data-cab>
     <div class="cab-fondo">
-      {slides.map((s, i) => s.tipo === 'video' ? (
-        <video
-          class="cab-slide"
-          muted
-          playsinline
-          preload="none"
-          poster={optim(s.poster, 1600)}
-          data-src={s.src}
-          data-tipo="video"
-          data-titulo={s.titulo}
-          data-href={s.href}
-          aria-hidden="true"
-          tabindex="-1"
-        ></video>
-      ) : (
+      {slides.map((s, i) => (
         <img
           class={`cab-slide${i === 0 ? ' on' : ''}`}
           src={i === 0 ? optim(s.src, 2000) : undefined}
           data-src={optim(s.src, 2000)}
-          data-tipo="foto"
           data-titulo={s.titulo}
           data-href={s.href}
           alt=""
@@ -266,6 +239,7 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   <!-- TRABAJO: tarjetas con filtro + galería a pantalla completa + mosaico -->
   <div id="trabajo">
   <!-- 4a · MIS ÚLTIMOS PROYECTOS (antes que las categorías) -->
+  {sec.proyectos && (
   <section class="ultimos" aria-label="Mis últimos proyectos">
     <div class="ultimos-cab">
       <h2 class="lab-titulo">MIS ÚLTIMOS PROYECTOS</h2>
@@ -288,8 +262,11 @@ const [cierre1, cierre2] = g.cierre.split('\n');
       ))}
     </div>
   </section>
+  )}
 
   <!-- 4b · TRABAJO: un carrusel por categoría, con el formato del selector a pantalla completa -->
+  {sec.categorias && (
+  <>
   <section class="trab-intro" id="categorias">
     <h2 class="lab-titulo">POR CATEGORÍAS</h2>
     <p class="lab-sub">Un carrusel por categoría. Arrastra, usa las flechas o toca una foto. «Ver entera» enseña la foto sin recortar; «Ver proyecto» abre la ficha.</p>
@@ -309,6 +286,8 @@ const [cierre1, cierre2] = g.cierre.split('\n');
       verTodo={`/${c.id}/`}
     />
   ))}
+  </>
+  )}
 
   <!-- 5 · ENCUADRES A PANTALLA COMPLETA -->
   <section class="pares" aria-label="Fotos a pantalla completa">
@@ -389,7 +368,24 @@ const [cierre1, cierre2] = g.cierre.split('\n');
     </p>
   </section>
 
+  <!-- SOBRE MÍ: retrato y texto completo (con lo de ingeniero) -->
+  {sec.sobre_mi && (
+  <section class="about reveal">
+    <div class="about-photo"><Slot imagen={g.sobre_mi.retrato} etiqueta="Retrato de Kiko" /></div>
+    <div>
+      <h2 class="section-title" style="margin:0">SOBRE MÍ</h2>
+      {g.sobre_mi.parrafos.map((p) => <p>{p}</p>)}
+      <div class="about-stats">
+        {g.sobre_mi.stats.map((cifra) => (
+          <div>{cifra.linea1}<br />{cifra.linea2}</div>
+        ))}
+      </div>
+    </div>
+  </section>
+  )}
+
   <!-- 2 · LO QUE APORTO: tarjetas colgadas de un hilo; el scroll vertical las mueve de lado -->
+  {sec.aportes && (
   <section class="cuerda" data-cuerda aria-label="Lo que aporto">
     <div class="cuerda-caja">
       <header class="cuerda-cab">
@@ -414,14 +410,95 @@ const [cierre1, cierre2] = g.cierre.split('\n');
       </div>
     </div>
   </section>
+  )}
+
+  {sec.clientes && g.clientes.length > 0 && (
+  <section class="clients reveal">
+    <div class="clients-label">HAN CONFIADO EN MÍ</div>
+    <div class="clients-list">
+      {g.clientes.map((c) => <span>{c}</span>)}
+    </div>
+  </section>
+  )}
 
   </div>
 
   <!-- 7 · CIERRE -->
-  <section class="lab-cierre" id="contacto">
-    <p class="lab-cierre-t">{cierre1}<br />{cierre2}</p>
-    <a class="lab-pastilla" href="/#contacto">ESCRÍBEME →</a>
-  </section>
+<section id="contacto" class="contact">
+  <h2 class="contact-title" style="margin:0">HABLEMOS</h2>
+  <div class="contact-grid">
+    <div>
+      <a href={`mailto:${g.email}`} class="contact-email">{g.email}</a>
+      <div class="contact-socials">
+        {g.redes.map((r) => (
+          <a href={r.url || '#'} target="_blank" rel="noopener">{r.nombre.toUpperCase()} ↗</a>
+        ))}
+      </div>
+    </div>
+    <form
+      class="contact-form"
+      name="brief"
+      method="POST"
+      action="/gracias/"
+      data-netlify="true"
+      netlify-honeypot="bot-field"
+    >
+      <input type="hidden" name="form-name" value="brief" />
+      <p class="oculto" aria-hidden="true">
+        <label>No rellenes este campo: <input name="bot-field" tabindex="-1" autocomplete="off" /></label>
+      </p>
+
+      <fieldset class="brief-grupo">
+        <legend>¿QUÉ QUIERES HACER?</legend>
+        <div class="chips">
+          {['LANZAR ALGO', 'CREAR CONTENIDO', 'ORGANIZAR UN EVENTO', 'MEJORAR MI MARCA', 'TODAVÍA NO LO SÉ'].map((op) => (
+            <label class="chip">
+              <input type="radio" name="objetivo" value={op} />
+              <span>{op}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset class="brief-grupo">
+        <legend>¿EN QUÉ PUNTO ESTÁ?</legend>
+        <div class="chips">
+          {['ES SOLO UNA IDEA', 'YA ESTAMOS EN ELLO', 'LO NECESITAMOS PRONTO'].map((op) => (
+            <label class="chip">
+              <input type="radio" name="momento" value={op} />
+              <span>{op}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <input type="text" name="nombre" placeholder="Nombre" aria-label="Nombre" required />
+      <input type="email" name="email" placeholder="Email" aria-label="Email" required />
+      <textarea name="mensaje" placeholder="Cuéntamelo como te salga" aria-label="Cuéntamelo como te salga" rows="3" required></textarea>
+      <label class="consent">
+        <input type="checkbox" name="consentimiento" value="sí" required />
+        <span>He leído y acepto la <a href="/privacidad/">política de privacidad</a>.</span>
+      </label>
+      <button type="submit">VAMOS A DARLE FORMA →</button>
+    </form>
+  </div>
+  <a href={`mailto:${g.email}`} class="cierre-cta">
+    <span>{cierre1}</span>
+    {cierre2 && <span>{cierre2} →</span>}
+  </a>
+  <div class="registro">
+    <span>KIKO LAREO ─────────── HISTORIAS CON LUZ</span>
+    <span><span class="rec" aria-hidden="true">●</span> REC / KL_ARCHIVE</span>
+  </div>
+  <div class="contact-footer">
+    <span>© {new Date().getFullYear()} KIKO LAREO</span>
+    <span class="footer-legal">
+      <a href="/aviso-legal/">AVISO LEGAL</a>
+      <a href="/privacidad/">PRIVACIDAD</a>
+    </span>
+    <span>{g.localizacion}</span>
+  </div>
+</section>
 </main>
 
 <script>
@@ -436,82 +513,60 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   (() => {
     const cab = document.querySelector<HTMLElement>('[data-cab]');
     if (!cab) return;
-    const slides = Array.from(cab.querySelectorAll<HTMLElement>('.cab-slide'));
+    const slides = Array.from(cab.querySelectorAll<HTMLImageElement>('.cab-slide'));
     const pie = cab.querySelector<HTMLAnchorElement>('[data-cab-pie]');
     const pn = cab.querySelector<HTMLElement>('[data-cab-n]');
     const pt = cab.querySelector<HTMLElement>('[data-cab-t]');
     const n = slides.length;
     if (n < 2 || quieto) return;
-    // con «ahorro de datos» no se descargan vídeos: solo las fotos
-    const sinVideo = (navigator as any).connection?.saveData === true;
-    const util = slides.map((s) => !(sinVideo && s.dataset.tipo === 'video'));
-    const esVideo = (s: HTMLElement): s is HTMLVideoElement => s.dataset.tipo === 'video';
     const cargar = (k: number) => {
       const s = slides[k];
-      if (!s) return;
-      if (esVideo(s)) {
-        // el móvil solo deja arrancar solo un vídeo si está SIN sonido y «en línea»
-        s.muted = true; s.defaultMuted = true; s.playsInline = true;
-        s.setAttribute('playsinline', ''); s.setAttribute('webkit-playsinline', '');
-        if (!s.getAttribute('src') && s.dataset.src) { s.src = s.dataset.src; s.preload = 'auto'; s.load(); }
-      }
-      else if (!s.getAttribute('src') && s.dataset.src) (s as HTMLImageElement).src = s.dataset.src;
+      if (s && !s.getAttribute('src') && s.dataset.src) s.src = s.dataset.src;
     };
-    // Una foto debe haber llegado. Un vídeo NO se espera: en el móvil no se descarga hasta
-    // que se le da a reproducir, así que mientras tanto se ve su fotograma de espera (poster)
-    const listo = (s: HTMLElement) => esVideo(s) ? true : (s as HTMLImageElement).complete && (s as HTMLImageElement).naturalWidth > 0;
-    // Arranca un vídeo; si el móvil no lo deja (ahorro de batería…) se salta y no se vuelve a intentar
-    const arranca = (k: number) => {
-      const v = slides[k] as HTMLVideoElement;
-      cargar(k);
-      v.currentTime = 0;
-      let va = false;
-      const fallo = () => { if (va) return; va = true; util[k] = false; clearTimeout(temporizador); temporizador = window.setTimeout(avanza, 1200); };
-      const p = v.play();
-      if (p && typeof p.catch === 'function') p.catch(fallo);
-      // si en 5 s no ha empezado a moverse (red lenta), se pasa al siguiente
-      window.setTimeout(() => { if (slides[i] === v && v.currentTime === 0 && v.paused === false && v.readyState < 3) fallo(); }, 5000);
-    };
-    const siguiente = (desde: number) => { let k = (desde + 1) % n; while (!util[k]) k = (k + 1) % n; return k; };
+    const lista = (s: HTMLImageElement) => s.complete && s.naturalWidth > 0;
     let i = 0;
     let visible = true;
     let temporizador = 0;
-    cargar(siguiente(0));
+    cargar(1 % n);
 
-    const programa = () => {
-      clearTimeout(temporizador);
-      const s = slides[i];
-      // una foto dura 4,8 s; un vídeo, lo que dure (máximo 9 s)
-      const ms = esVideo(s) ? Math.min(9, (s.duration && isFinite(s.duration) ? s.duration : 8)) * 1000 : 4800;
-      temporizador = window.setTimeout(avanza, ms);
-    };
     const avanza = () => {
       if (!visible || document.hidden) { temporizador = window.setTimeout(avanza, 800); return; }
-      const k = siguiente(i);
-      // no se pasa a algo que aún no ha llegado (se espera un poco más)
-      if (!listo(slides[k])) { cargar(k); temporizador = window.setTimeout(avanza, 600); return; }
-      const antes = slides[i];
-      antes.classList.remove('on');
-      if (esVideo(antes)) setTimeout(() => antes.pause(), 1300); // cuando ya se ha desvanecido
+      const k = (i + 1) % n;
+      // no se pasa a una foto que aún no ha llegado (se espera un poco más)
+      if (!lista(slides[k])) { cargar(k); temporizador = window.setTimeout(avanza, 600); return; }
+      slides[i].classList.remove('on');
       i = k;
-      const ahora = slides[i];
-      ahora.classList.add('on');
-      if (esVideo(ahora)) arranca(i);
-      cargar(siguiente(i));
+      slides[i].classList.add('on');
+      cargar((i + 1) % n);
       if (pie && pn && pt) {
-        pie.href = ahora.dataset.href ?? '#';
+        pie.href = slides[i].dataset.href ?? '#';
         pn.textContent = `(${String(i + 1).padStart(2, '0')}/${String(n).padStart(2, '0')})`;
-        pt.textContent = ahora.dataset.titulo ?? '';
+        pt.textContent = slides[i].dataset.titulo ?? '';
       }
-      programa();
+      temporizador = window.setTimeout(avanza, 4800);
     };
-    // fuera de pantalla no se gasta nada: el vídeo se pausa y se reanuda al volver
-    new IntersectionObserver((es) => {
-      visible = es.some((e) => e.isIntersecting);
-      const s = slides[i];
-      if (esVideo(s)) { if (visible) s.play().catch(() => {}); else s.pause(); }
-    }).observe(cab);
-    programa();
+    // fuera de pantalla no se gasta nada
+    new IntersectionObserver((es) => { visible = es.some((e) => e.isIntersecting); }).observe(cab);
+    temporizador = window.setTimeout(avanza, 4800);
+  })();
+
+  // Tipografía cinética del cierre (el segundo y último momento de tipografía alta de la web)
+  (() => {
+    const cta = document.querySelector<HTMLElement>('.cierre-cta');
+    if (!cta) return;
+    cta.setAttribute('aria-label', cta.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+    cta.querySelectorAll<HTMLElement>('span').forEach((linea) => {
+      const texto = linea.textContent ?? '';
+      linea.textContent = '';
+      linea.setAttribute('aria-hidden', 'true');
+      for (const c of texto) {
+        if (c === ' ') { linea.appendChild(document.createTextNode(' ')); continue; }
+        const l = document.createElement('span');
+        l.className = 'ltr';
+        l.textContent = c;
+        linea.appendChild(l);
+      }
+    });
   })();
 
   // ====================================================================

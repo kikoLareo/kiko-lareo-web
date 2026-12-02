@@ -6,6 +6,7 @@ formato: proyecto
 fecha: 2026-08-25
 borrador: false
 destacado: false
+cabecera: "/img/uploads/djalminha-el-abrazo.jpg"
 portada: /img/uploads/djalminha-la-presentacion.jpg
 galeria:
   - etiqueta: EL LIBRO — ¡Es de otra galaxia!
