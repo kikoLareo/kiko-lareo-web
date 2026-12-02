@@ -52,20 +52,22 @@ const tomar = (p: (typeof proyectos)[number] | undefined, orden: Forma[] = ['ap'
   return null;
 };
 
-// ---- 3. Proceso: de la idea al resultado, con las palabras y las fotos reales de un trabajo
-const procesoP =
-  ['coimbra-se-puso-la-bufanda', 'cabrio-fest']
-    .map((id) => proj(id))
-    .find((x) => x && x.data.idea && x.data.galeria.filter((c) => c.clip && c.imagen).length >= 3) ?? null;
-const proceso = procesoP
-  ? {
-      p: procesoP,
-      idea: (procesoP.data.idea ?? '').split('\n\n')[0].trim(),
-      pasos: procesoP.data.ejecucion,
-      rodaje: procesoP.data.galeria.filter((c) => c.clip && c.imagen).slice(0, 3).map((c) => c.imagen!),
-      final: tomar(procesoP, ['vert', 'cuad', 'ap']) ?? procesoP.data.portada!,
-    }
-  : null;
+// ---- 3. Proceso: de la idea al resultado, con las palabras y las fotos reales de VARIOS trabajos
+// (solo los que tienen idea y pasos escritos). Se elige uno con las pestañas.
+const PROCESO_PROY = ['coimbra-se-puso-la-bufanda', 'cabrio-fest', 'djalminha-en-a-coruna', '9louro-en-arteixo'];
+const procesos = PROCESO_PROY.map((id) => proj(id))
+  .filter((p): p is NonNullable<typeof p> => !!p && !!p.data.idea && p.data.ejecucion.length > 0)
+  .map((p) => {
+    const posters = p.data.galeria.filter((c) => c.clip && c.imagen).map((c) => c.imagen!);
+    const rodaje = posters.length >= 3 ? posters.slice(0, 3) : [tomar(p), tomar(p), tomar(p)].filter(Boolean) as string[];
+    return {
+      p,
+      idea: (p.data.idea ?? '').split('\n\n')[0].trim(),
+      pasos: p.data.ejecucion,
+      rodaje,
+      final: tomar(p, ['vert', 'cuad', 'ap']) ?? p.data.portada!,
+    };
+  });
 
 // ---- 0. Cabecera: fotos APAISADAS (que no son portadas) de varios proyectos, una tras otra
 const HERO_PROY = ['auara-x-cero-de-costa', 'djalminha-en-a-coruna', 'cabrio-fest', 'eclipse-en-el-vinedo-circular'];
@@ -227,77 +229,10 @@ const [cierre1, cierre2] = g.cierre.split('\n');
     </div>
   </header>
 
-  <!-- 1 · FRASE que se enciende palabra a palabra -->
-  <section class="frase" id="sobre" data-frase>
-    <span class="frase-etiqueta">SOBRE MÍ</span>
-    <p class="frase-texto">
-      {frase.split(' ').map((w) => <span class="frase-w">{w} </span>)}
-    </p>
-  </section>
-
-  <!-- 2 · LO QUE APORTO: tarjetas colgadas de un hilo; el scroll vertical las mueve de lado -->
-  <section class="cuerda" data-cuerda aria-label="Lo que aporto">
-    <div class="cuerda-caja">
-      <header class="cuerda-cab">
-        <h2 class="lab-titulo">LO QUE APORTO</h2>
-        {g.aportes_cierre && <p class="lab-sub">{g.aportes_cierre}</p>}
-      </header>
-      <div class="cuerda-pista" data-cuerda-pista>
-        {aportes.map((a, i) => (
-          <article class={`cuerda-carta tono-${['a', 'b', 'c'][i % 3]}`} data-carta>
-            {a.foto && (
-              <figure class="cuerda-foto">
-                <img src={optim(a.foto, 640)} alt={a.de ?? ''} loading="lazy" decoding="async" draggable="false" />
-              </figure>
-            )}
-            <div class="cuerda-cuerpo">
-              <span class="cuerda-n">{String(i + 1).padStart(2, '0')}</span>
-              <h3 class="cuerda-t">{a.titulo}</h3>
-              <p class="cuerda-p">{a.texto}</p>
-            </div>
-          </article>
-        ))}
-      </div>
-    </div>
-  </section>
-
-  <!-- 3 · EL PROCESO -->
-  {proceso && (
-    <section class="proceso" id="proceso" data-proceso aria-label="El proceso">
-      <header class="proceso-cab">
-        <h2 class="lab-titulo">EL PROCESO</h2>
-        <p class="lab-sub">{proceso.p.data.titulo}: de la idea al resultado.</p>
-      </header>
-      <div class="proceso-fila">
-        <article class="etapa etapa-idea">
-          <span class="etapa-n">01 · IDEA</span>
-          <p class="etapa-texto">{proceso.idea}</p>
-        </article>
-        <svg class="flecha" viewBox="0 0 100 24" aria-hidden="true"><path d="M2 12 H92 M82 4 L94 12 L82 20" /></svg>
-        <article class="etapa etapa-rodaje">
-          <span class="etapa-n">02 · RODAJE</span>
-          <div class="rodaje-fotos">
-            {proceso.rodaje.map((f, i) => (
-              <img class={`rodaje-f rodaje-f-${i}`} src={optim(f, 520)} alt="" loading="lazy" decoding="async" />
-            ))}
-          </div>
-          <ul class="etapa-pasos">
-            {proceso.pasos.map((x) => <li>{x}</li>)}
-          </ul>
-        </article>
-        <svg class="flecha" viewBox="0 0 100 24" aria-hidden="true"><path d="M2 12 H92 M82 4 L94 12 L82 20" /></svg>
-        <article class="etapa etapa-final">
-          <span class="etapa-n">03 · FINAL</span>
-          <a href={`/proyectos/${proceso.p.id}/`}>
-            <img src={optim(proceso.final, 800)} alt={proceso.p.data.titulo} loading="lazy" decoding="async" />
-          </a>
-        </article>
-      </div>
-    </section>
-  )}
-
+  <!-- TRABAJO: tarjetas con filtro + galería a pantalla completa + mosaico -->
+  <div id="trabajo">
   <!-- 4 · TRABAJO: una tarjeta por proyecto. Tocar a la derecha pasa de foto; «Ver proyecto» abre la ficha -->
-  <section class="hist" id="trabajo" aria-label="Trabajo">
+  <section class="hist" aria-label="Trabajo">
     <header class="hist-cab">
       <h2 class="lab-titulo">TRABAJO</h2>
       <p class="lab-sub">Toca la foto por la derecha para ver la siguiente, por la izquierda para volver. «Ver proyecto» abre la ficha entera.</p>
@@ -370,6 +305,90 @@ const [cierre1, cierre2] = g.cierre.split('\n');
       </div>
     ))}
   </section>
+
+  </div>
+
+  <!-- PROCESO: de la idea al resultado; varios trabajos, se elige uno con las pestañas -->
+  {procesos.length > 0 && (
+    <section class="proceso" id="proceso" data-proceso aria-label="El proceso">
+      <header class="proceso-cab">
+        <h2 class="lab-titulo">EL PROCESO</h2>
+        <p class="lab-sub">Así empieza cada trabajo: por la idea. Elige uno para ver cómo lo hice.</p>
+        {procesos.length > 1 && (
+          <div class="archivo-filtros proceso-tabs" role="tablist" aria-label="Trabajos">
+            {procesos.map((x, i) => (
+              <button type="button" class={`filtro${i === 0 ? ' activo' : ''}`} role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-tab={i}>{x.p.data.titulo}</button>
+            ))}
+          </div>
+        )}
+      </header>
+      {procesos.map((x, i) => (
+        <div class="proceso-fila" data-panel={i} hidden={i !== 0} role="tabpanel">
+          <article class="etapa etapa-idea">
+            <span class="etapa-n">01 · IDEA</span>
+            <p class="etapa-texto">{x.idea}</p>
+          </article>
+          <svg class="flecha" viewBox="0 0 100 24" aria-hidden="true"><path d="M2 12 H92 M82 4 L94 12 L82 20" /></svg>
+          <article class="etapa etapa-rodaje">
+            <span class="etapa-n">02 · RODAJE</span>
+            <div class="rodaje-fotos">
+              {x.rodaje.map((f, k) => (
+                <img class={`rodaje-f rodaje-f-${k}`} src={optim(f, 520)} alt="" loading="lazy" decoding="async" />
+              ))}
+            </div>
+            <ul class="etapa-pasos">
+              {x.pasos.map((t) => <li>{t}</li>)}
+            </ul>
+          </article>
+          <svg class="flecha" viewBox="0 0 100 24" aria-hidden="true"><path d="M2 12 H92 M82 4 L94 12 L82 20" /></svg>
+          <article class="etapa etapa-final">
+            <span class="etapa-n">03 · FINAL</span>
+            <a href={`/proyectos/${x.p.id}/`}>
+              <img src={optim(x.final, 800)} alt={x.p.data.titulo} loading="lazy" decoding="async" />
+            </a>
+          </article>
+        </div>
+      ))}
+    </section>
+  )}
+
+  <!-- SOBRE MÍ: la frase y lo que aporto -->
+  <div id="sobre">
+  <!-- 1 · FRASE que se enciende palabra a palabra -->
+  <section class="frase" data-frase>
+    <span class="frase-etiqueta">SOBRE MÍ</span>
+    <p class="frase-texto">
+      {frase.split(' ').map((w) => <span class="frase-w">{w} </span>)}
+    </p>
+  </section>
+
+  <!-- 2 · LO QUE APORTO: tarjetas colgadas de un hilo; el scroll vertical las mueve de lado -->
+  <section class="cuerda" data-cuerda aria-label="Lo que aporto">
+    <div class="cuerda-caja">
+      <header class="cuerda-cab">
+        <h2 class="lab-titulo">LO QUE APORTO</h2>
+        {g.aportes_cierre && <p class="lab-sub">{g.aportes_cierre}</p>}
+      </header>
+      <div class="cuerda-pista" data-cuerda-pista>
+        {aportes.map((a, i) => (
+          <article class={`cuerda-carta tono-${['a', 'b', 'c'][i % 3]}`} data-carta>
+            {a.foto && (
+              <figure class="cuerda-foto">
+                <img src={optim(a.foto, 640)} alt={a.de ?? ''} loading="lazy" decoding="async" draggable="false" />
+              </figure>
+            )}
+            <div class="cuerda-cuerpo">
+              <span class="cuerda-n">{String(i + 1).padStart(2, '0')}</span>
+              <h3 class="cuerda-t">{a.titulo}</h3>
+              <p class="cuerda-p">{a.texto}</p>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  </div>
 
   <!-- 7 · CIERRE -->
   <section class="lab-cierre" id="contacto">
@@ -447,6 +466,19 @@ const [cierre1, cierre2] = g.cierre.split('\n');
       if (esVideo(s)) { if (visible) s.play().catch(() => {}); else s.pause(); }
     }).observe(cab);
     programa();
+  })();
+
+  // ====================================================================
+  // Proceso: elegir qué trabajo se enseña
+  // ====================================================================
+  (() => {
+    const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-tab]'));
+    const paneles = Array.from(document.querySelectorAll<HTMLElement>('[data-panel]'));
+    tabs.forEach((t) => t.addEventListener('click', () => {
+      const k = t.dataset.tab;
+      tabs.forEach((x) => { const on = x === t; x.classList.toggle('activo', on); x.setAttribute('aria-selected', String(on)); });
+      paneles.forEach((p) => { p.hidden = p.dataset.panel !== k; });
+    }));
   })();
 
   // ====================================================================
