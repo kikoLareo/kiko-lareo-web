@@ -1,8 +1,8 @@
 /* ==========================================================================
-   PÁGINA DE PRUEBAS (/prueba/) — movimientos nuevos, solo se carga ahí.
-   Reglas del sistema: fondo/texto → --fondo/--tinta; bloque oscuro → --negro
-   fijo (la escena es siempre oscura); texto sobre foto → --crema.
-   Todo respeta reducir-movimiento (clase .lab-quieto) y degrada sin JS.
+   PÁGINA DE PRUEBAS (/prueba/) — solo se carga ahí. Versión 3 (02/12/2026).
+   Reglas del sistema: fondo/texto → --fondo/--tinta; bloque oscuro → --negro fijo;
+   texto sobre foto → --crema. Todo respeta reducir-movimiento (.lab-quieto) y
+   degrada sin JS. Pocas capas pesadas: nada de 3D en esta página.
    ========================================================================== */
 
 .lab { --nav-h: 70px; position: relative; overflow-x: clip; }
@@ -32,125 +32,94 @@
 }
 .lab-sub {
   margin: 12px 0 0;
-  max-width: 52ch;
+  max-width: 56ch;
   font-size: clamp(14px, 1.4vw, 17px);
   line-height: 1.45;
   opacity: 0.75;
 }
 
-/* ---- 1 · Escena 3D ----------------------------------------------------- */
+/* ---- 0 · Cabecera: carrusel a pantalla completa ------------------------- */
 
-.escena-alto { position: relative; height: 520vh; }
-
-.escena {
-  --camn: 0;
-  --px: 0;
-  --py: 0;
-  position: sticky;
-  top: var(--nav-h);
+.cab {
+  position: relative;
   height: calc(100svh - var(--nav-h));
-  overflow: hidden;
+  min-height: 460px;
   background: var(--negro);
   color: var(--crema);
-  perspective: 900px;
-  perspective-origin: 50% 46%;
+  overflow: hidden;
+  isolation: isolate;
 }
-
-.mundo {
+.cab-fondo { position: absolute; inset: 0; }
+.cab-slide {
   position: absolute;
   inset: 0;
-  transform-style: preserve-3d;
-  transform: rotateY(calc(var(--px) * 5deg)) rotateX(calc(var(--py) * -4deg));
-}
-
-.carta {
-  --d: calc(var(--zn) + var(--camn));
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: calc(var(--w) * 1vw);
-  aspect-ratio: 4 / 5;
-  margin: calc(var(--w) * -0.625vw) 0 0 calc(var(--w) * -0.5vw);
-  transform:
-    translate3d(calc(var(--x) * 1vw), calc(var(--y) * 1vh), calc(var(--d) * 1px))
-    rotateY(var(--ry)) rotateX(var(--rx)) rotateZ(var(--rz));
-  /* entra desde la niebla y se va al pasar junto a la cámara */
-  opacity: min(clamp(0, calc((var(--d) + 3300) / 900), 1), clamp(0, calc((360 - var(--d)) / 420), 1));
-  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.55);
-  background: #151515;
-  backface-visibility: hidden;
-  pointer-events: none;
-}
-.carta img { width: 100%; height: 100%; object-fit: cover; display: block; }
-
-.escena-texto {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  z-index: 2;
-}
-.escena-linea {
-  grid-area: 1 / 1;
-  margin: 0;
-  padding: 0 24px;
-  text-align: center;
-  font-family: var(--display);
-  font-weight: 600;
-  font-size: clamp(28px, 6.4vw, 92px);
-  letter-spacing: -0.035em;
-  line-height: 0.98;
-  color: var(--crema);
-  text-shadow: 0 2px 40px rgba(0, 0, 0, 0.8);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   opacity: 0;
+  transition: opacity 1.3s ease;
 }
+.cab-slide.on { opacity: 1; animation: cab-zoom 7s ease-out forwards; }
+@keyframes cab-zoom { from { transform: scale(1); } to { transform: scale(1.07); } }
 
-.escena-hud {
+/* oscurece arriba y abajo para que el nombre se lea sobre cualquier foto */
+.cab-velo {
   position: absolute;
-  left: clamp(16px, 4vw, 56px);
-  bottom: 24px;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(11, 11, 11, 0.5) 0%,
+    rgba(11, 11, 11, 0) 30%,
+    rgba(11, 11, 11, 0) 40%,
+    rgba(11, 11, 11, 0.72) 100%
+  );
+}
+.cab-contenido {
+  position: absolute;
+  inset: 0;
   z-index: 2;
-  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  justify-content: space-between;
+  padding: clamp(16px, 3vw, 36px) clamp(18px, 4vw, 56px) clamp(14px, 2.4vw, 28px);
+}
+.cab-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+.cab-meta .der { text-align: right; }
+.cab-titulo { margin: 0; line-height: 0; }
+.cab-firma {
+  display: block;
+  height: min(50svh, 40vw);
+  width: auto;
+  max-width: 100%;
+  color: var(--crema);
+  filter: drop-shadow(0 4px 30px rgba(0, 0, 0, 0.5));
+}
+.cab-pie {
+  align-self: flex-end;
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--crema);
-  opacity: 0;
-  transition: opacity 0.4s ease;
-  text-shadow: 0 1px 16px rgba(0, 0, 0, 0.9);
+  text-decoration: none;
 }
-.escena-hud-n { color: var(--rojo); }
+.cab-pie-n { color: var(--rojo); }
 
-.escena-pista {
-  position: absolute;
-  left: 50%;
-  bottom: 22px;
-  transform: translateX(-50%);
-  z-index: 2;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.2em;
-  color: var(--crema);
-}
+/* ---- 1 · Frase que se enciende ------------------------------------------ */
 
-/* ---- 2 · La hoja que sube ---------------------------------------------- */
-
-.hoja {
-  position: relative;
-  z-index: 3;
-  margin-top: -100vh;
-  background: var(--fondo);
-  color: var(--tinta);
-  border-radius: 28px 28px 0 0;
-  box-shadow: 0 -30px 60px rgba(0, 0, 0, 0.35);
-}
-
-.frase { padding: clamp(110px, 20vh, 220px) clamp(20px, 6vw, 96px) clamp(60px, 12vh, 140px); }
+.frase { padding: clamp(90px, 16vh, 190px) clamp(20px, 6vw, 96px) clamp(60px, 12vh, 140px); }
 .frase-etiqueta {
   display: block;
   margin-bottom: 26px;
@@ -172,10 +141,10 @@
 .frase-w { opacity: 0.16; transition: opacity 0.35s ease; }
 .frase-w.on { opacity: 1; }
 
-/* ---- 3 · Carrusel con hilo -------------------------------------------- */
+/* ---- 2 · Lo que aporto: tarjetas colgadas de un hilo ---------------------- */
 
 .cuerda { position: relative; height: var(--alto, 300vh); }
-.cuerda-pin-caja {
+.cuerda-caja {
   position: sticky;
   top: var(--nav-h);
   height: calc(100svh - var(--nav-h));
@@ -183,37 +152,37 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: clamp(20px, 5vh, 56px);
+  gap: clamp(14px, 3.5vh, 44px);
 }
 .cuerda-cab { padding: 0 clamp(20px, 6vw, 96px); }
 
 .cuerda-pista {
+  /* El ancho de la tarjeta sale del ALTO disponible: así nunca se corta por abajo
+     (foto 5:4 + cuerpo ≈ 1,35 veces el ancho; 300 px = título, pasador y aire) */
+  --cw: clamp(190px, min(26vw, calc((100svh - var(--nav-h) - 300px) / 1.35)), 360px);
   position: relative;
   display: flex;
   align-items: stretch;
   gap: clamp(30px, 5vw, 80px);
-  padding: 34px 14vw 40px clamp(20px, 6vw, 96px);
+  padding: 34px 14vw 20px clamp(20px, 6vw, 96px);
   width: max-content;
   will-change: transform;
   color: var(--tinta);
 }
-.cuerda-hilo { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
-.cuerda-hilo { color: var(--tinta); }
+.cuerda-hilo { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; color: var(--tinta); }
 
 .cuerda-carta {
   position: relative;
   z-index: 1;
   flex: none;
-  width: clamp(230px, 26vw, 360px);
+  width: var(--cw);
   display: flex;
   flex-direction: column;
   box-shadow: 0 24px 48px rgba(0, 0, 0, 0.22);
   outline: 1px solid rgba(127, 127, 127, 0.35);
-  /* gira sobre el pasador, 22 px por encima: así cuelga del hilo */
-  transform-origin: 50% -22px;
-  will-change: transform;
+  transform-origin: 50% -22px; /* gira sobre el pasador, 22 px por encima */
 }
-.cuerda-pin {
+.cuerda-pasador {
   position: absolute;
   left: 50%;
   top: -29px;
@@ -225,101 +194,148 @@
   box-shadow: 0 0 0 3px var(--fondo);
   z-index: 2;
 }
-.cuerda-foto { margin: 0; aspect-ratio: 1 / 1; overflow: hidden; background: #111; }
+.cuerda-foto { margin: 0; aspect-ratio: 5 / 4; overflow: hidden; background: #111; }
 .cuerda-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cuerda-cuerpo {
   position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: clamp(18px, 2vw, 26px);
-  min-height: clamp(150px, 15vw, 200px);
   justify-content: flex-end;
+  gap: 8px;
+  padding: clamp(14px, 1.6vw, 22px);
 }
 .tono-a { background: var(--crema); color: var(--negro); }
 .tono-b { background: var(--negro); color: var(--crema); }
 .tono-c { background: #E2DDD1; color: var(--negro); }
-.cuerda-n {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  color: var(--rojo);
-}
+.cuerda-n { font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; color: var(--rojo); }
 .cuerda-t {
   margin: 0;
   font-family: var(--display);
   font-weight: 600;
-  font-size: clamp(22px, 2.6vw, 34px);
+  font-size: clamp(19px, 2.2vw, 30px);
   letter-spacing: -0.03em;
   line-height: 1;
 }
-.cuerda-p { margin: 0; font-size: clamp(13px, 1.2vw, 15px); line-height: 1.45; opacity: 0.8; }
+.cuerda-p { margin: 0; font-size: clamp(12px, 1.1vw, 14px); line-height: 1.4; opacity: 0.8; }
 
-/* ---- 4 · Pilas de fotos ------------------------------------------------ */
+/* ---- 3 · Proceso -------------------------------------------------------- */
 
-.pilas { padding: clamp(80px, 14vh, 160px) 0 clamp(40px, 8vh, 100px); }
-.pilas-cab { padding: 0 clamp(20px, 6vw, 96px); margin-bottom: clamp(28px, 6vh, 64px); }
-
-.pilas-pista {
-  position: relative;
-  display: flex;
-  gap: clamp(32px, 6vw, 90px);
-  overflow-x: auto;
-  padding: 30px 40vw 60px clamp(20px, 6vw, 96px);
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-}
-.pilas-pista::-webkit-scrollbar { display: none; }
-
-.pila {
-  flex: none;
-  width: clamp(210px, 24vw, 340px);
-  scroll-snap-align: center;
-  color: var(--tinta);
-  text-decoration: none;
-  will-change: transform, opacity;
-}
-.pila-cuerpo { position: relative; aspect-ratio: 4 / 5; }
-.pila-capa, .pila-frente {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  background: #1a1a1a;
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.22);
-  border: 5px solid var(--crema);
-}
-.pila-capa-2 { transform: rotate(-5deg) translate(-9px, 6px); filter: brightness(0.82); }
-.pila-capa-1 { transform: rotate(3.5deg) translate(8px, 3px); filter: brightness(0.92); }
-.pila-frente { transition: transform 0.42s cubic-bezier(0.5, 0, 0.3, 1), opacity 0.42s ease; }
-.pila-frente.sale { transform: translate(34%, -6%) rotate(11deg); opacity: 0; }
-
-.pila-pie {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 22px;
+.proceso { padding: clamp(80px, 14vh, 160px) clamp(20px, 6vw, 96px); }
+.proceso-cab { margin-bottom: clamp(28px, 6vh, 64px); }
+.proceso-fila { display: grid; grid-template-columns: 1fr 64px 1.2fr 64px 1fr; align-items: start; }
+.etapa { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.etapa-n { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; color: var(--rojo); }
+.etapa-idea .etapa-texto {
+  margin: 0;
+  padding: clamp(18px, 2.4vw, 30px);
+  background: var(--negro);
+  color: var(--crema);
   font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: clamp(13px, 1.25vw, 17px);
+  line-height: 1.5;
+  min-height: clamp(220px, 28vw, 380px);
 }
-.pila-cuenta { color: var(--rojo); flex: none; }
+.rodaje-fotos { position: relative; aspect-ratio: 4 / 3; }
+.rodaje-f {
+  position: absolute;
+  width: 62%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 5px solid var(--crema);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.25);
+}
+.rodaje-f-0 { left: 0; top: 0; transform: rotate(-3deg); }
+.rodaje-f-1 { right: 0; top: 18%; transform: rotate(2.5deg); }
+.rodaje-f-2 { left: 14%; bottom: 0; transform: rotate(-1deg); }
+.etapa-pasos { margin: 0; padding: 0; list-style: none; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; line-height: 1.7; }
+.etapa-pasos li::before { content: '▸ '; color: var(--rojo); }
+.etapa-final img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block; border: 5px solid var(--crema); box-shadow: 0 16px 34px rgba(0, 0, 0, 0.25); }
+.flecha { width: 100%; height: 24px; align-self: center; margin-top: 60px; overflow: visible; }
+.flecha path { fill: none; stroke: var(--rojo); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 130; stroke-dashoffset: 130; }
+html.js .proceso:not(.visible) .etapa { opacity: 0; transform: translateY(26px); }
+html.js .proceso .etapa { transition: opacity 0.7s ease, transform 0.8s cubic-bezier(0.2, 0.8, 0.25, 1); }
+html.js .proceso.visible .etapa-rodaje { transition-delay: 0.7s; }
+html.js .proceso.visible .etapa-final { transition-delay: 1.4s; }
+html.js .proceso.visible .flecha path { stroke-dashoffset: 0; transition: stroke-dashoffset 0.7s ease 0.45s; }
+html.js .proceso.visible .flecha + .etapa + .flecha path { transition-delay: 1.2s; }
+html:not(.js) .flecha path, .lab-quieto .flecha path { stroke-dashoffset: 0; }
+
+/* ---- 4 · Trabajo: tarjetas con fotos que se pasan ------------------------- */
+
+.hist { padding: clamp(70px, 12vh, 140px) 0 clamp(50px, 9vh, 110px); }
+.hist-cab { padding: 0 clamp(20px, 6vw, 96px); margin-bottom: clamp(26px, 5vh, 56px); }
+
+/* escritorio: una pared de tarjetas, escalonada (no una rejilla rígida) */
+.hist-pista {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(22px, 3vw, 44px) clamp(16px, 2vw, 30px);
+  padding: 0 clamp(20px, 6vw, 96px);
+  align-items: start;
+}
+.hist-carta:nth-child(4n + 2) { margin-top: 44px; }
+.hist-carta:nth-child(4n + 4) { margin-top: 24px; }
+
+.hist-marco { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #111; }
+.hist-img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-select: none; }
+
+/* barritas de progreso, como en las historias */
+.hist-segs { position: absolute; left: 10px; right: 10px; top: 10px; z-index: 3; display: flex; gap: 4px; pointer-events: none; }
+.hist-segs i { flex: 1; height: 3px; border-radius: 2px; background: rgba(242, 239, 232, 0.4); }
+.hist-segs i.on { background: var(--crema); }
+
+/* zonas de toque: izquierda = atrás, derecha = adelante. Las flechas se ven siempre */
+.hist-toque {
+  position: absolute;
+  top: 22px;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--crema);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.hist-ant { left: 0; width: 35%; justify-content: flex-start; }
+.hist-sig { right: 0; width: 65%; justify-content: flex-end; }
+.hist-toque span {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(11, 11, 11, 0.45);
+  font-size: 22px;
+  line-height: 1;
+  transition: background 0.2s, transform 0.2s;
+}
+.hist-toque:hover span, .hist-toque:focus-visible span { background: var(--rojo); color: var(--negro); transform: scale(1.1); }
+.hist-cuenta {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  z-index: 3;
+  padding: 3px 7px;
+  background: rgba(11, 11, 11, 0.55);
+  color: var(--crema);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+}
+.hist-pie { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-top: 12px; }
+.hist-nombre { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; min-width: 0; }
+.hist-ir { flex: none; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--tinta); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rojo); }
+.hist-ir:hover { color: var(--rojo); }
 
 /* ---- 5 · Encuadres a pantalla completa -------------------------------- */
 
 .pares { display: flex; flex-direction: column; gap: 6px; }
-.par {
-  --k: 0;
-  position: relative;
-  display: flex;
-  gap: 6px;
-  height: 100svh;
-  min-height: 460px;
-  overflow: hidden;
-}
+.par { --k: 0; position: relative; display: flex; gap: 6px; height: 100svh; min-height: 460px; overflow: hidden; }
 .par-foto:nth-of-type(1) { flex: var(--a) 1 0; }
 .par-foto:nth-of-type(2) { flex: var(--b) 1 0; }
 .par-foto { min-width: 0; min-height: 0; margin: 0; overflow: hidden; background: #111; clip-path: inset(0 0 0 0); }
@@ -329,7 +345,6 @@
   object-fit: cover;
   display: block;
   transform: scale(calc(1.22 - var(--k) * 0.22)) translateY(calc((var(--k) - 0.5) * var(--dir) * 70px));
-  will-change: transform;
 }
 .par-pie {
   position: absolute;
@@ -399,275 +414,50 @@ html.js .par .par-foto + .par-foto { transition-delay: 0.18s; }
 }
 .lab-pastilla:hover { transform: scale(1.05); background: var(--rojo); color: var(--negro); }
 
-/* ---- Móvil ---------------------------------------------------------------- */
+/* ---- Tablet / móvil --------------------------------------------------------- */
+
+@media (max-width: 1000px) {
+  .hist-pista { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hist-carta:nth-child(n) { margin-top: 0; }
+  .hist-carta:nth-child(3n + 2) { margin-top: 36px; }
+}
 
 @media (max-width: 720px) {
   .lab-chip { bottom: 44px; }
-  .carta { width: calc(var(--w) * 2.3vw); margin: calc(var(--w) * -1.4375vw) 0 0 calc(var(--w) * -1.15vw); }
-  .par { flex-direction: column; height: 100svh; }
+  .cab-firma { height: min(46svh, 78vw); }
+  .cab-meta { font-size: 11px; }
+  /* las tarjetas del hilo se miden por el ancho en el móvil */
+  .cuerda-pista { --cw: min(70vw, calc((100svh - var(--nav-h) - 280px) / 1.3)); }
+  .proceso-fila { grid-template-columns: 1fr; gap: 26px; }
+  .flecha { width: 64px; margin: 0 auto; transform: rotate(90deg); }
+  .rodaje-fotos { aspect-ratio: 1 / 0.9; }
+  .par { flex-direction: column; }
   .par-foto img { transform: scale(calc(1.15 - var(--k) * 0.15)); }
   .mosaico-fila { flex-wrap: wrap; height: auto; }
   .mosaico-tile { flex: 1 1 calc(50% - 3px) !important; height: 38vh; }
+  /* Trabajo: una fila que se desliza de lado (un proyecto tras otro); tocar pasa de foto */
+  .hist { padding-right: 0; }
+  .hist-pista {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    padding: 0 20px 12px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .hist-pista::-webkit-scrollbar { display: none; }
+  .hist-carta { flex: 0 0 78%; scroll-snap-align: center; }
+  .hist-carta:nth-child(n) { margin-top: 0; }
 }
 
-/* ---- Quieto: sin movimiento o sin JS --------------------------------------
-   Todo en su sitio, sin escena fijada ni carrusel que se mueve con el scroll */
-.lab-quieto .escena-alto, html:not(.js) .escena-alto { height: auto; }
-.lab-quieto .escena, html:not(.js) .escena { position: relative; top: 0; height: auto; perspective: none; padding: 40px 0; }
-.lab-quieto .mundo, html:not(.js) .mundo {
-  position: relative; inset: auto; transform: none; display: flex; flex-wrap: wrap; gap: 10px; padding: 0 20px;
-}
-.lab-quieto .carta, html:not(.js) .carta {
-  position: static; margin: 0; width: clamp(110px, 20vw, 200px); transform: none; opacity: 1;
-}
-.lab-quieto .escena-texto, html:not(.js) .escena-texto { position: relative; margin-top: 36px; }
-.lab-quieto .escena-linea, html:not(.js) .escena-linea { grid-area: auto; opacity: 1; }
-.lab-quieto .escena-texto, html:not(.js) .escena-texto { display: block; }
-.lab-quieto .escena-pista, html:not(.js) .escena-pista { display: none; }
-.lab-quieto .hoja, html:not(.js) .hoja { margin-top: 0; }
+/* ---- Quieto: sin movimiento o sin JS ------------------------------------- */
+.lab-quieto .cab-slide.on, html:not(.js) .cab-slide.on { animation: none; }
 .lab-quieto .cuerda, html:not(.js) .cuerda { height: auto; }
-.lab-quieto .cuerda-pin-caja, html:not(.js) .cuerda-pin-caja { position: static; height: auto; overflow: visible; padding: 60px 0; }
+.lab-quieto .cuerda-caja, html:not(.js) .cuerda-caja { position: static; height: auto; overflow: visible; padding: 60px 0; }
 .lab-quieto .cuerda-pista, html:not(.js) .cuerda-pista { width: auto; overflow-x: auto; transform: none !important; padding-bottom: 24px; }
 .lab-quieto .cuerda-carta, html:not(.js) .cuerda-carta { transform: none !important; }
 .lab-quieto .cuerda-hilo, html:not(.js) .cuerda-hilo { display: none; }
-.lab-quieto .pila, html:not(.js) .pila { transform: none !important; opacity: 1 !important; }
 .lab-quieto .par-foto, html:not(.js) .par-foto { clip-path: none !important; transition: none !important; }
 .lab-quieto .par-foto img, html:not(.js) .par-foto img { transform: none !important; }
 .lab-quieto .frase-w, html:not(.js) .frase-w { opacity: 1; }
-
-/* ==========================================================================
-   Piezas del concept book (dic 2026): rastro, remolino, proceso, lienzo
-   ========================================================================== */
-
-/* ---- 0 · Rastro de fotos ------------------------------------------------ */
-
-.rastro {
-  position: relative;
-  min-height: calc(100svh - var(--nav-h));
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: var(--fondo);
-  color: var(--tinta);
-  touch-action: pan-y; /* el dedo en vertical sigue bajando la página */
-  cursor: crosshair;
-}
-.rastro-titulo { position: relative; z-index: 2; margin: 0; pointer-events: none; padding: 0 5vw; }
-.rastro-firma { display: block; width: min(88vw, 1000px); height: auto; max-height: 74svh; }
-.rastro-capa { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.rastro-foto {
-  position: absolute;
-  width: clamp(110px, 15vw, 210px);
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  transform: translate(-50%, -50%) rotate(var(--r, 0deg)) scale(0.6);
-  opacity: 0;
-  border: 5px solid var(--crema);
-  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.28);
-  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.25, 1), opacity 0.35s ease;
-  background: #1a1a1a;
-}
-.rastro-foto.on { opacity: 1; transform: translate(-50%, -50%) rotate(var(--r, 0deg)) scale(1); }
-.rastro-foto.off { opacity: 0; transform: translate(-50%, -54%) rotate(var(--r, 0deg)) scale(0.92); transition-duration: 0.55s; }
-.rastro-pista {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 22px;
-  z-index: 2;
-  margin: 0;
-  text-align: center;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.2em;
-  color: var(--tinta);
-  opacity: 0.6;
-  pointer-events: none;
-}
-.rastro-pista-t { display: none; }
-@media (pointer: coarse) { .rastro-pista-p { display: none; } .rastro-pista-t { display: inline; } }
-
-/* ---- 4b · Remolino 3D --------------------------------------------------- */
-
-.remolino {
-  --paso: 24deg;
-  --dy: 52px;
-  --R: clamp(300px, 40vw, 640px);
-  --W: clamp(118px, 15vw, 210px);
-  --p: 0;
-  position: relative;
-  height: calc(var(--n) * 38vh + 100vh);
-  margin-top: clamp(60px, 10vh, 120px);
-}
-.remolino-caja {
-  position: sticky;
-  top: var(--nav-h);
-  height: calc(100svh - var(--nav-h));
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.remolino-cab { padding: clamp(18px, 3vh, 36px) clamp(20px, 6vw, 96px) 0; position: relative; z-index: 2; }
-.remolino-escena {
-  position: relative;
-  flex: 1;
-  perspective: 1500px;
-  perspective-origin: 50% 45%;
-  min-height: 0;
-  overflow: hidden;
-}
-.remolino-eje {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  transform:
-    translateY(calc(var(--p) * (var(--n) - 1) * var(--dy)))
-    rotateX(-7deg)
-    rotateY(calc(var(--p) * (var(--n) - 1) * var(--paso) * -1));
-  will-change: transform;
-}
-.rem-carta {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: var(--W);
-  aspect-ratio: 4 / 5;
-  margin: calc(var(--W) * -0.625) 0 0 calc(var(--W) * -0.5);
-  transform:
-    rotateY(calc(var(--i) * var(--paso)))
-    translateZ(var(--R))
-    translateY(calc(var(--i) * var(--dy) * -1));
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  border: 5px solid var(--crema);
-  background: #151515;
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.3);
-  transition: filter 0.3s;
-}
-.rem-carta img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.rem-carta:not(.es-actual) { filter: brightness(0.82); }
-.rem-pie {
-  margin: 0;
-  padding: 0 clamp(20px, 6vw, 96px) 22px;
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  position: relative;
-  z-index: 2;
-}
-.rem-pie a { color: var(--tinta); text-decoration: none; }
-.rem-pie span:first-child { color: var(--rojo); }
-
-/* ---- 4c · Proceso ------------------------------------------------------- */
-
-.proceso { padding: clamp(80px, 14vh, 160px) clamp(20px, 6vw, 96px); }
-.proceso-cab { margin-bottom: clamp(28px, 6vh, 64px); }
-.proceso-fila {
-  display: grid;
-  grid-template-columns: 1fr 64px 1.2fr 64px 1fr;
-  align-items: start;
-  gap: 0;
-}
-.etapa { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.etapa-n { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; color: var(--rojo); }
-.etapa-idea .etapa-texto {
-  margin: 0;
-  padding: clamp(18px, 2.4vw, 30px);
-  background: var(--negro);
-  color: var(--crema);
-  font-family: var(--mono);
-  font-size: clamp(13px, 1.25vw, 17px);
-  line-height: 1.5;
-  min-height: clamp(220px, 28vw, 380px);
-}
-.rodaje-fotos { position: relative; aspect-ratio: 4 / 3; }
-.rodaje-f {
-  position: absolute;
-  width: 62%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border: 5px solid var(--crema);
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.25);
-}
-.rodaje-f-0 { left: 0; top: 0; transform: rotate(-3deg); }
-.rodaje-f-1 { right: 0; top: 18%; transform: rotate(2.5deg); }
-.rodaje-f-2 { left: 14%; bottom: 0; transform: rotate(-1deg); }
-.etapa-pasos {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  line-height: 1.7;
-}
-.etapa-pasos li::before { content: '▸ '; color: var(--rojo); }
-.etapa-final img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block; border: 5px solid var(--crema); box-shadow: 0 16px 34px rgba(0, 0, 0, 0.25); }
-.flecha { width: 100%; height: 24px; align-self: center; margin-top: 60px; overflow: visible; }
-.flecha path { fill: none; stroke: var(--rojo); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 130; stroke-dashoffset: 130; }
-html.js .proceso:not(.visible) .etapa { opacity: 0; transform: translateY(26px); }
-html.js .proceso .etapa { transition: opacity 0.7s ease, transform 0.8s cubic-bezier(0.2, 0.8, 0.25, 1); }
-html.js .proceso.visible .etapa-rodaje { transition-delay: 0.7s; }
-html.js .proceso.visible .etapa-final { transition-delay: 1.4s; }
-html.js .proceso.visible .flecha path { stroke-dashoffset: 0; transition: stroke-dashoffset 0.7s ease 0.45s; }
-html.js .proceso.visible .flecha + .etapa + .flecha path { transition-delay: 1.2s; }
-html:not(.js) .flecha path, .lab-quieto .flecha path { stroke-dashoffset: 0; }
-
-/* ---- 6b · Archivo: lienzo infinito + hoja de contactos ------------------- */
-
-.archivo { padding-top: clamp(70px, 12vh, 140px); }
-.archivo-cab { padding: 0 clamp(20px, 6vw, 96px); margin-bottom: clamp(20px, 4vh, 44px); }
-.lienzo {
-  position: relative;
-  height: min(78vh, 720px);
-  overflow: hidden;
-  background: var(--negro);
-  cursor: grab;
-  touch-action: pan-y; /* en el móvil: horizontal arrastra el lienzo, vertical sigue bajando */
-  user-select: none;
-  -webkit-user-select: none;
-}
-.lienzo.agarrado { cursor: grabbing; }
-.lz-baldosa { position: absolute; left: 0; top: 0; will-change: transform; }
-.lz-foto {
-  position: absolute;
-  display: block;
-  transform: rotate(var(--r, 0deg));
-  border: 4px solid var(--crema);
-  background: #151515;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-}
-.lz-foto img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-.lienzo-pista {
-  position: absolute;
-  left: 50%;
-  bottom: 18px;
-  transform: translateX(-50%);
-  z-index: 3;
-  padding: 6px 12px;
-  background: var(--crema);
-  color: var(--negro);
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  pointer-events: none;
-}
-
-@media (max-width: 860px) {
-  .proceso-fila { grid-template-columns: 1fr; gap: 26px; }
-  .flecha { width: 64px; margin: 0 auto; transform: rotate(90deg); height: 24px; }
-  .rodaje-fotos { aspect-ratio: 1 / 0.9; }
-  .remolino { --dy: 42px; --R: 330px; --W: 128px; }
-}
-
-/* ---- Quieto ----------------------------------------------------------------- */
-.lab-quieto .rastro-pista, html:not(.js) .rastro-pista { display: none; }
-.lab-quieto .remolino, html:not(.js) .remolino { height: auto; margin-top: 40px; }
-.lab-quieto .remolino-caja, html:not(.js) .remolino-caja { position: static; height: auto; overflow: visible; }
-.lab-quieto .remolino-escena, html:not(.js) .remolino-escena { perspective: none; padding: 20px clamp(20px, 6vw, 96px); }
-.lab-quieto .remolino-eje, html:not(.js) .remolino-eje { position: static; transform: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
-.lab-quieto .rem-carta, html:not(.js) .rem-carta { position: relative; left: auto; top: auto; margin: 0; width: auto; transform: none; filter: none; }
-.lab-quieto .rem-pie, html:not(.js) .rem-pie { display: none; }
-.lab-quieto .lienzo, html:not(.js) .lienzo { display: none; }
 .lab-quieto .etapa, html:not(.js) .etapa { opacity: 1 !important; transform: none !important; }

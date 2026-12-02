@@ -72,7 +72,7 @@ publican al fusionar a `main` (Netlify despliega automáticamente).
 
 Orden acordado:
 1. ✅ **Bloques de fotos por proyecto** (campo `bloques` en `proyectos`: composición · libro · carrusel · hoja de contactos · mosaico, cada uno con su rótulo). Libro = hojas 3D en escritorio y tira deslizable en móvil. Probado en AUARA x CERO DE COSTA.
-1c. 🧪 `/prueba/` ampliada con el concept book del dueño (02/12/2026): rastro de fotos, remolino 3D, proceso y lienzo infinito. Quedan por probar de ese PDF: cursor propio, hover que reproduce un clip, hoja de contactos animada, obturador/cortina entre páginas, modo visor, RAW to EDIT (faltan pares de fotos).
+1c. 🧪 `/prueba/` v3 (02/12/2026): el dueño la encontró pesada y recortó: fuera escena 3D, remolino, rastro, lienzo, hoja de contactos y pilas. Le gustan PROCESO, «Lo que aporto» y la galería de fotos; pide cabecera con carrusel/vídeo a pantalla completa y nombre siempre visible. Pendiente: decidir qué piezas pasan a la web real y buscar más ideas con potencia (ver propuestas en el chat del 02/12).
 1b. 🧪 **Banco de pruebas en `/prueba/`** (01/12/2026): escena 3D, hoja que sube, carrusel con hilo, pilas, encuadres y mosaico, con el contenido real. Pendiente de que el dueño lo vea y diga qué piezas se llevan a la web de verdad y dónde (portada, `/trabajo`, proyectos).
 2. ⏳ Transición entre páginas con la propia foto (tarjeta → portada del proyecto).
 3. ⏳ `/trabajo` como índice (lista/rejilla, miniaturas al pasar, filtros que reordenan con animación).
