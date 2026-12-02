@@ -89,6 +89,14 @@ const FILAS = [
   [3, 2, 2.4],
 ];
 
+// Accesos rápidos de la píldora: anclas de esta misma página (en la web real irían a /trabajo, /proceso…)
+const ENLACES = [
+  { num: '01', texto: 'Trabajo', href: '#trabajo', spy: 'trabajo' },
+  { num: '02', texto: 'Proceso', href: '#proceso', spy: 'proceso' },
+  { num: '03', texto: 'Sobre mí', href: '#sobre', spy: 'sobre' },
+  { num: '04', texto: 'Contacto', href: '#contacto', spy: 'contacto' },
+];
+
 const frase = g.sobre_mi.parrafos[4] ?? g.sobre_mi.parrafos[1] ?? '';
 const [cierre1, cierre2] = g.cierre.split('\n');
 ---
@@ -104,14 +112,14 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('lab-quieto');
 </script>
 
-<Nav />
+<Nav centrado enlaces={ENLACES} />
 
 <main id="contenido" class="lab">
 
   <div class="lab-chip" aria-hidden="true">PÁGINA DE PRUEBAS · SOLO LA CONOCES TÚ</div>
 
   <!-- 0 · CABECERA: carrusel de fotos a pantalla completa; el nombre siempre encima -->
-  <header class="cab" data-cab>
+  <header class="cab" id="top" data-cab>
     <div class="cab-fondo">
       {slides.map((s, i) => (
         <img
@@ -146,7 +154,7 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   </header>
 
   <!-- 1 · FRASE que se enciende palabra a palabra -->
-  <section class="frase" data-frase>
+  <section class="frase" id="sobre" data-frase>
     <span class="frase-etiqueta">SOBRE MÍ</span>
     <p class="frase-texto">
       {frase.split(' ').map((w) => <span class="frase-w">{w} </span>)}
@@ -183,7 +191,7 @@ const [cierre1, cierre2] = g.cierre.split('\n');
 
   <!-- 3 · EL PROCESO -->
   {proceso && (
-    <section class="proceso" data-proceso aria-label="El proceso">
+    <section class="proceso" id="proceso" data-proceso aria-label="El proceso">
       <header class="proceso-cab">
         <h2 class="lab-titulo">EL PROCESO</h2>
         <p class="lab-sub">{proceso.p.data.titulo}: de la idea al resultado.</p>
@@ -217,7 +225,7 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   )}
 
   <!-- 4 · TRABAJO: una tarjeta por proyecto. Tocar a la derecha pasa de foto; «Ver proyecto» abre la ficha -->
-  <section class="hist" aria-label="Trabajo">
+  <section class="hist" id="trabajo" aria-label="Trabajo">
     <header class="hist-cab">
       <h2 class="lab-titulo">TRABAJO</h2>
       <p class="lab-sub">Toca la foto por la derecha para ver la siguiente, por la izquierda para volver. «Ver proyecto» abre la ficha entera.</p>
@@ -285,7 +293,7 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   </section>
 
   <!-- 7 · CIERRE -->
-  <section class="lab-cierre">
+  <section class="lab-cierre" id="contacto">
     <p class="lab-cierre-t">{cierre1}<br />{cierre2}</p>
     <a class="lab-pastilla" href="/#contacto">ESCRÍBEME →</a>
   </section>
@@ -295,7 +303,7 @@ const [cierre1, cierre2] = g.cierre.split('\n');
   // Poco movimiento y todo en pocos sitios: un bucle por fotograma solo para lo que está a la vista.
   const quieto = document.documentElement.classList.contains('lab-quieto');
   const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-  const NAV = () => (document.querySelector('.nav') as HTMLElement | null)?.offsetHeight ?? 70;
+  const NAV = () => 70; // = --nav-h: la píldora flota, no ocupa sitio
 
   // ====================================================================
   // 0 · Cabecera: las fotos se suceden solas; solo se descarga la siguiente
@@ -332,6 +340,28 @@ const [cierre1, cierre2] = g.cierre.split('\n');
       const sig = slides[(i + 1) % n];
       if (sig.complete && sig.naturalWidth > 0) ir((i + 1) % n);
     }, 4800);
+  })();
+
+  // ====================================================================
+  // Píldora: marca en qué sección estás
+  // ====================================================================
+  (() => {
+    const enlaces = Array.from(document.querySelectorAll<HTMLAnchorElement>('.nc-links a[data-spy]'));
+    const secciones = enlaces.map((a) => document.getElementById(a.dataset.spy ?? '')).filter(Boolean) as HTMLElement[];
+    if (!secciones.length) return;
+    const marcar = () => {
+      // la sección que cruza el tercio superior de la pantalla
+      const linea = innerHeight * 0.33;
+      let actual: string | null = null;
+      for (const s of secciones) {
+        const r = s.getBoundingClientRect();
+        if (r.top <= linea && r.bottom > linea) actual = s.id;
+      }
+      enlaces.forEach((a) => a.setAttribute('aria-current', String(a.dataset.spy === actual)));
+    };
+    let p = false;
+    addEventListener('scroll', () => { if (!p) { p = true; requestAnimationFrame(() => { p = false; marcar(); }); } }, { passive: true });
+    marcar();
   })();
 
   // ====================================================================

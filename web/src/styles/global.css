@@ -2819,3 +2819,71 @@ html.js .compo-pieza.aparece.posada {
 
 /* Etiqueta de las sesiones (reportajes) frente a los proyectos: va en el mismo mono, en rojo */
 .formato-sesion { color: var(--tinta); }
+
+/* ---- Menú flotante CENTRADO (opción `centrado` de Nav.astro) -------------------
+   Una píldora arriba en el medio: logo, accesos rápidos, tono y MENÚ. Flota sobre las
+   fotos (no ocupa sitio en la página) y siempre deja el nombre a la vista. */
+.nav.nav-centro {
+  position: fixed;
+  top: 12px;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  padding: 0;
+  background: none;
+  border: 0;
+  justify-content: center;
+  pointer-events: none;
+}
+.nc-pildora {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 24px);
+  padding: 6px 6px 6px 18px;
+  border-radius: 999px;
+  background: var(--fondo);
+  background: color-mix(in srgb, var(--fondo) 84%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  border: 1px solid color-mix(in srgb, var(--tinta) 16%, transparent);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.2);
+}
+.nc-logo { margin-right: 6px; }
+.nc-logo .firma { height: 17px; }
+.nc-atras {
+  margin-left: -8px;
+  padding: 8px 6px 8px 10px;
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--tinta);
+  text-decoration: none;
+}
+.nc-links { display: flex; gap: 2px; list-style: none; margin: 0 4px 0 8px; padding: 0; }
+.nc-links a {
+  display: block;
+  padding: 11px 13px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1;
+  color: var(--tinta);
+  text-decoration: none;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.nc-links a:hover { background: color-mix(in srgb, var(--tinta) 9%, transparent); }
+.nc-links a[aria-current='true'] { background: var(--tinta); color: var(--fondo); }
+.nc-pildora .nav-tono,
+.nc-pildora .nav-menu-btn { border-radius: 999px; min-height: 36px; height: 36px; }
+.nc-pildora .nav-tono { width: 36px; }
+.nc-pildora .nav-menu-btn { padding: 0 16px; }
+
+@media (max-width: 720px) {
+  .nc-links { display: none; }
+  .nc-pildora { padding-left: 14px; }
+  .nc-logo .firma { height: 16px; }
+}

@@ -72,6 +72,7 @@ publican al fusionar a `main` (Netlify despliega automáticamente).
 
 Orden acordado:
 1. ✅ **Bloques de fotos por proyecto** (campo `bloques` en `proyectos`: composición · libro · carrusel · hoja de contactos · mosaico, cada uno con su rótulo). Libro = hojas 3D en escritorio y tira deslizable en móvil. Probado en AUARA x CERO DE COSTA.
+1d. 🧪 Menú flotante centrado arriba (píldora) en `/prueba/` (02/12/2026), primera petición tras ver 5 referencias (Montra, Golf le Fleur, NextZen, Zapiens, Siena). Valoración crítica: ver chat del 02/12. Siguiente candidato fuerte: selector de proyectos a pantalla completa estilo Montra (tira de miniaturas, fondo = foto activa, título grande, cliente · fecha · lugar) y, en las fichas, la píldora con el proyecto actual y ‹ › para pasar de uno a otro (estilo Siena).
 1c. 🧪 `/prueba/` v3 (02/12/2026): el dueño la encontró pesada y recortó: fuera escena 3D, remolino, rastro, lienzo, hoja de contactos y pilas. Le gustan PROCESO, «Lo que aporto» y la galería de fotos; pide cabecera con carrusel/vídeo a pantalla completa y nombre siempre visible. Pendiente: decidir qué piezas pasan a la web real y buscar más ideas con potencia (ver propuestas en el chat del 02/12).
 1b. 🧪 **Banco de pruebas en `/prueba/`** (01/12/2026): escena 3D, hoja que sube, carrusel con hilo, pilas, encuadres y mosaico, con el contenido real. Pendiente de que el dueño lo vea y diga qué piezas se llevan a la web de verdad y dónde (portada, `/trabajo`, proyectos).
 2. ⏳ Transición entre páginas con la propia foto (tarjeta → portada del proyecto).
