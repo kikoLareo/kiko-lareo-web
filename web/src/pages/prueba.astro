@@ -9,6 +9,8 @@ import { getCollection } from 'astro:content';
 import { proyectosVisibles } from '../lib/contenido';
 import Base from '../layouts/Base.astro';
 import Nav from '../components/Nav.astro';
+import FirmaApilada from '../components/FirmaApilada.astro';
+import Contactos from '../components/Contactos.astro';
 import { optim } from '../lib/imagen';
 import { tipoDe } from '../lib/tipos';
 import '../styles/prueba.css';
@@ -99,6 +101,39 @@ const FILAS = [
   [3, 2, 2.4],
 ];
 
+
+// ---- Piezas del concept book (diciembre 2026) ----------------------------------
+/** Fotos de todos los proyectos repartidas en rondas (una de cada proyecto, luego otra…). */
+const ronda = (porProyecto: number, tope: number) => {
+  const salida: { src: string; titulo: string; href: string; tipo: string }[] = [];
+  for (let k = 0; k < porProyecto; k++) {
+    for (const p of portadas) {
+      const f = fotosDe(p)[k];
+      if (f) salida.push({ src: f, titulo: p.data.titulo, href: `/proyectos/${p.id}/`, tipo: tipoDe(p.data.tipo).titulo });
+    }
+  }
+  return salida.slice(0, tope);
+};
+const fotosRastro = ronda(3, 26).map((f) => optim(f.src, 420));
+const itemsRemolino = ronda(2, 16);
+const fotosLienzo = ronda(3, 24).map((f) => ({ src: optim(f.src, 520), href: f.href, t: f.titulo }));
+const fotosArchivo = ronda(2, 24).map((f) => ({ imagen: f.src, etiqueta: f.titulo }));
+
+// PROCESO: de la idea al resultado, con las palabras y las fotos reales de un trabajo
+const procesoP =
+  ['coimbra-se-puso-la-bufanda', 'cabrio-fest']
+    .map((id) => proyectos.find((x) => x.id === id))
+    .find((x) => x && x.data.idea && x.data.galeria.filter((g) => g.clip && g.imagen).length >= 3) ?? null;
+const proceso = procesoP
+  ? {
+      p: procesoP,
+      idea: (procesoP.data.idea ?? '').split('\n\n')[0].trim(),
+      pasos: procesoP.data.ejecucion,
+      rodaje: procesoP.data.galeria.filter((g) => g.clip && g.imagen).slice(0, 3).map((g) => g.imagen!),
+      final: procesoP.data.portada!,
+    }
+  : null;
+
 // Frase de «Sobre mí» que se enciende palabra a palabra
 const frase = g.sobre_mi.parrafos[4] ?? g.sobre_mi.parrafos[1] ?? '';
 const [cierre1, cierre2] = g.cierre.split('\n');
@@ -120,6 +155,16 @@ const [cierre1, cierre2] = g.cierre.split('\n');
 <main id="contenido" class="lab">
 
   <div class="lab-chip" aria-hidden="true">PÁGINA DE PRUEBAS · SOLO LA CONOCES TÚ</div>
+
+  <!-- 0 · INICIO CON RASTRO: tipografía gigante y el puntero deja una secuencia de fotos -->
+  <section class="rastro" data-rastro data-fotos={JSON.stringify(fotosRastro)} aria-label="Inicio">
+    <div class="rastro-capa" data-rastro-capa aria-hidden="true"></div>
+    <h1 class="rastro-titulo">
+      <span class="sr-only">Kiko Lareo, fotógrafo y videógrafo en A Coruña</span>
+      <FirmaApilada class="rastro-firma" />
+    </h1>
+    <p class="rastro-pista" aria-hidden="true"><span class="rastro-pista-p">MUEVE EL PUNTERO</span><span class="rastro-pista-t">ARRASTRA EL DEDO</span></p>
+  </section>
 
   <!-- 1 · ESCENA 3D: las fotos flotan a distintas profundidades y la cámara las atraviesa -->
   <div class="escena-alto" data-escena-alto>
@@ -216,6 +261,66 @@ const [cierre1, cierre2] = g.cierre.split('\n');
       </div>
     </section>
 
+    <!-- 4b · REMOLINO 3D: una espiral de fotos que gira con el scroll; cada foto abre su proyecto -->
+    <section
+      class="remolino"
+      data-remolino
+      style={`--n:${itemsRemolino.length}`}
+      aria-label="Trabajo destacado"
+    >
+      <div class="remolino-caja">
+        <header class="remolino-cab">
+          <h2 class="lab-titulo">TRABAJO DESTACADO</h2>
+          <p class="lab-sub">Baja y la espiral gira. Pulsa una foto para entrar en su proyecto.</p>
+        </header>
+        <div class="remolino-escena">
+          <div class="remolino-eje" data-rem-eje>
+            {itemsRemolino.map((it, i) => (
+              <a class="rem-carta" href={it.href} style={`--i:${i}`} aria-label={it.titulo}>
+                <img src={optim(it.src, 560)} alt="" loading={i < 5 ? 'eager' : 'lazy'} decoding="async" draggable="false" />
+              </a>
+            ))}
+          </div>
+        </div>
+        <p class="rem-pie"><a href={itemsRemolino[0]?.href} data-rem-link><span data-rem-n></span> <span data-rem-t></span> →</a></p>
+      </div>
+    </section>
+
+    <!-- 4c · EL PROCESO: de la idea al resultado, con las palabras y las fotos de un trabajo real -->
+    {proceso && (
+      <section class="proceso" data-proceso aria-label="El proceso">
+        <header class="proceso-cab">
+          <h2 class="lab-titulo">EL PROCESO</h2>
+          <p class="lab-sub">{proceso.p.data.titulo}: de la idea al resultado.</p>
+        </header>
+        <div class="proceso-fila">
+          <article class="etapa etapa-idea">
+            <span class="etapa-n">01 · IDEA</span>
+            <p class="etapa-texto">{proceso.idea}</p>
+          </article>
+          <svg class="flecha" viewBox="0 0 100 24" aria-hidden="true"><path d="M2 12 H92 M82 4 L94 12 L82 20" /></svg>
+          <article class="etapa etapa-rodaje">
+            <span class="etapa-n">02 · RODAJE</span>
+            <div class="rodaje-fotos">
+              {proceso.rodaje.map((f, i) => (
+                <img class={`rodaje-f rodaje-f-${i}`} src={optim(f, 520)} alt="" loading="lazy" decoding="async" />
+              ))}
+            </div>
+            <ul class="etapa-pasos">
+              {proceso.pasos.map((x) => <li>{x}</li>)}
+            </ul>
+          </article>
+          <svg class="flecha" viewBox="0 0 100 24" aria-hidden="true"><path d="M2 12 H92 M82 4 L94 12 L82 20" /></svg>
+          <article class="etapa etapa-final">
+            <span class="etapa-n">03 · FINAL</span>
+            <a href={`/proyectos/${proceso.p.id}/`}>
+              <img src={optim(proceso.final, 800)} alt={proceso.p.data.titulo} loading="lazy" decoding="async" />
+            </a>
+          </article>
+        </div>
+      </section>
+    )}
+
     <!-- 5 · ENCUADRES A PANTALLA COMPLETA: dos fotos de distinto ancho que llenan el cuadro -->
     <section class="pares" aria-label="Fotos a pantalla completa">
       {pares.map((x, i) => (
@@ -251,6 +356,18 @@ const [cierre1, cierre2] = g.cierre.split('\n');
           })}
         </div>
       ))}
+    </section>
+
+    <!-- 6b · ARCHIVO: lienzo infinito que se arrastra, y la hoja de contactos como versión tranquila -->
+    <section class="archivo" aria-label="Archivo visual">
+      <header class="archivo-cab">
+        <h2 class="lab-titulo">ARCHIVO</h2>
+        <p class="lab-sub">Arrastra el lienzo en cualquier dirección: no tiene fin.</p>
+      </header>
+      <div class="lienzo" data-lienzo data-fotos={JSON.stringify(fotosLienzo)} aria-label="Lienzo de fotos">
+        <span class="lienzo-pista" aria-hidden="true">ARRASTRA</span>
+      </div>
+      <Contactos piezas={fotosArchivo} titulo="Archivo" />
     </section>
 
     <!-- 7 · CIERRE -->
@@ -516,6 +633,207 @@ const [cierre1, cierre2] = g.cierre.split('\n');
     pila.addEventListener('pointerleave', () => clearInterval(hover));
     void auto;
   });
+
+  // ====================================================================
+  // 0 · RASTRO: el puntero (o el dedo, en horizontal) deja una secuencia de fotos
+  // ====================================================================
+  (() => {
+    const sec = document.querySelector<HTMLElement>('[data-rastro]');
+    const capa = document.querySelector<HTMLElement>('[data-rastro-capa]');
+    if (!sec || !capa) return;
+    const fotos: string[] = JSON.parse(sec.dataset.fotos ?? '[]');
+    if (!fotos.length) return;
+    if (quieto) {
+      // versión quieta: un puñado de fotos sueltas, sin rastro
+      fotos.slice(0, 7).forEach((f, i) => {
+        const im = document.createElement('img');
+        im.src = f; im.alt = ''; im.className = 'rastro-foto on';
+        im.style.left = `${8 + i * 13}%`; im.style.top = `${i % 2 ? 62 : 18}%`;
+        im.style.setProperty('--r', `${(i * 37) % 17 - 8}deg`);
+        capa.appendChild(im);
+      });
+      return;
+    }
+    let i = 0;
+    let ultimo = { x: -999, y: -999 };
+    let ultimoMov = 0;
+    fotos.slice(0, 6).forEach((f) => { const im = new Image(); im.src = f; }); // precarga
+    const soltar = (x: number, y: number) => {
+      const im = document.createElement('img');
+      im.src = fotos[i % fotos.length];
+      im.alt = '';
+      im.draggable = false;
+      im.className = 'rastro-foto';
+      im.style.left = `${x}px`;
+      im.style.top = `${y}px`;
+      im.style.setProperty('--r', `${((i * 37) % 17) - 8}deg`);
+      i++;
+      capa.appendChild(im);
+      requestAnimationFrame(() => im.classList.add('on'));
+      setTimeout(() => { im.classList.remove('on'); im.classList.add('off'); setTimeout(() => im.remove(), 600); }, 950);
+      while (capa.children.length > 14) capa.firstElementChild?.remove();
+    };
+    sec.addEventListener('pointermove', (e) => {
+      const r = sec.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      if (Math.hypot(x - ultimo.x, y - ultimo.y) < 120) return;
+      ultimo = { x, y };
+      ultimoMov = performance.now();
+      soltar(x, y);
+    });
+    // Sin puntero (móvil, o quieto un rato) el rastro se dibuja solo, para que la portada no esté muerta
+    let t = 0;
+    let visible = true;
+    new IntersectionObserver((es) => { visible = es.some((e) => e.isIntersecting); }).observe(sec);
+    setInterval(() => {
+      if (!visible || document.hidden || performance.now() - ultimoMov < 2200) return;
+      const r = sec.getBoundingClientRect();
+      t += 0.55;
+      soltar(r.width * (0.5 + 0.34 * Math.sin(t)), r.height * (0.5 + 0.3 * Math.sin(t * 1.7 + 1)));
+    }, 520);
+  })();
+
+  // ====================================================================
+  // 4b · REMOLINO: la espiral gira con el scroll (todo el cálculo está en CSS; aquí solo --p y el pie)
+  // ====================================================================
+  (() => {
+    const sec = document.querySelector<HTMLElement>('[data-remolino]');
+    if (!sec) return;
+    const eje = sec.querySelector<HTMLElement>('[data-rem-eje]');
+    const cartas = Array.from(sec.querySelectorAll<HTMLAnchorElement>('.rem-carta'));
+    const enlace = sec.querySelector<HTMLAnchorElement>('[data-rem-link]');
+    const n = cartas.length;
+    const pn = sec.querySelector<HTMLElement>('[data-rem-n]');
+    const pt = sec.querySelector<HTMLElement>('[data-rem-t]');
+    if (!eje || quieto) return;
+    let actual = -1;
+    let pend = false;
+    const pinta = () => {
+      pend = false;
+      const r = sec.getBoundingClientRect();
+      const vh = innerHeight;
+      if (r.bottom < -vh * 0.2 || r.top > vh * 1.2) return;
+      const p = clamp(-r.top / Math.max(1, r.height - vh));
+      sec.style.setProperty('--p', p.toFixed(4));
+      const idx = Math.round(p * (n - 1));
+      if (idx !== actual) {
+        actual = idx;
+        const c = cartas[idx];
+        if (c && enlace && pn && pt) {
+          enlace.href = c.href;
+          pn.textContent = `(${String(idx + 1).padStart(2, '0')}/${String(n).padStart(2, '0')})`;
+          pt.textContent = c.getAttribute('aria-label') ?? '';
+        }
+        cartas.forEach((x, k) => x.classList.toggle('es-actual', k === idx));
+      }
+    };
+    const pedirRem = () => { if (!pend) { pend = true; requestAnimationFrame(pinta); } };
+    addEventListener('scroll', pedirRem, { passive: true });
+    addEventListener('resize', pedirRem, { passive: true });
+    pedirRem();
+  })();
+
+  // ====================================================================
+  // 4c · PROCESO: las etapas y las flechas aparecen en orden
+  // ====================================================================
+  (() => {
+    const sec = document.querySelector<HTMLElement>('[data-proceso]');
+    if (!sec) return;
+    if (quieto) { sec.classList.add('visible'); return; }
+    new IntersectionObserver(
+      (es, ojo) => es.forEach((e) => { if (e.isIntersecting) { sec.classList.add('visible'); ojo.disconnect(); } }),
+      { threshold: 0.3 }
+    ).observe(sec);
+  })();
+
+  // ====================================================================
+  // 6b · LIENZO INFINITO: se arrastra en todas direcciones y se repite sin fin
+  // ====================================================================
+  (() => {
+    const vista = document.querySelector<HTMLElement>('[data-lienzo]');
+    if (!vista || quieto) return;
+    const fotos: { src: string; href: string; t: string }[] = JSON.parse(vista.dataset.fotos ?? '[]');
+    if (!fotos.length) return;
+    const COL = 6, FIL = 4;
+    const W = Math.max(1500, Math.round(innerWidth * 1.25));
+    const H = Math.max(1000, Math.round(innerHeight * 1.1));
+    const cw = W / COL, ch = H / FIL;
+    // Una "baldosa" con las fotos repartidas en una rejilla con ligera deriva (no aleatoria)
+    let html = '';
+    for (let k = 0; k < COL * FIL; k++) {
+      const f = fotos[k % fotos.length];
+      const c = k % COL, r = Math.floor(k / COL);
+      const apaisada = (k * 7) % 5 === 0;
+      const w = Math.round(cw * (apaisada ? 0.9 : 0.66));
+      const h = Math.round(apaisada ? w * 0.68 : w * 1.25);
+      const x = Math.round(c * cw + (cw - w) / 2 + (((k * 53) % 41) - 20));
+      const y = Math.round(r * ch + (ch - h) / 2 + (((k * 29) % 37) - 18));
+      html += `<a class="lz-foto" href="${f.href}" aria-label="${f.t}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;--r:${((k * 13) % 9) - 4}deg"><img src="${f.src}" alt="" loading="lazy" decoding="async" draggable="false"></a>`;
+    }
+    const baldosas: HTMLElement[] = [];
+    for (let k = 0; k < 4; k++) {
+      const b = document.createElement('div');
+      b.className = 'lz-baldosa';
+      b.style.width = `${W}px`;
+      b.style.height = `${H}px`;
+      b.innerHTML = html;
+      vista.appendChild(b);
+      baldosas.push(b);
+    }
+    let ox = -W * 0.2, oy = -H * 0.15, vx = -0.35, vy = 0;
+    let arrastrando = false, movido = 0, px0 = 0, py0 = 0, ult = 0;
+    let visible = false;
+    let corre = false;
+    const pinta = () => {
+      const bx = ((ox % W) + W) % W;
+      const by = ((oy % H) + H) % H;
+      baldosas.forEach((b, k) => {
+        b.style.transform = `translate3d(${(bx - W + (k & 1) * W).toFixed(1)}px, ${(by - H + (k >> 1) * H).toFixed(1)}px, 0)`;
+      });
+    };
+    const bucle = () => {
+      if (!visible) { corre = false; return; }
+      if (!arrastrando) {
+        ox += vx; oy += vy;
+        vx *= 0.95; vy *= 0.95;
+        // deriva lenta cuando nadie lo toca, para que respire
+        if (Math.abs(vx) < 0.35) vx = -0.35;
+        if (Math.abs(vy) < 0.02) vy = 0;
+      }
+      pinta();
+      requestAnimationFrame(bucle);
+    };
+    new IntersectionObserver((es) => {
+      visible = es.some((e) => e.isIntersecting);
+      if (visible && !corre) { corre = true; requestAnimationFrame(bucle); }
+    }).observe(vista);
+    const tactil = (e: PointerEvent) => e.pointerType === 'touch';
+    vista.addEventListener('pointerdown', (e) => {
+      arrastrando = true; movido = 0; px0 = e.clientX; py0 = e.clientY; ult = performance.now();
+      vx = vy = 0;
+      vista.setPointerCapture?.(e.pointerId);
+      vista.classList.add('agarrado');
+    });
+    vista.addEventListener('pointermove', (e) => {
+      if (!arrastrando) return;
+      const dx = e.clientX - px0;
+      const dy = tactil(e) ? 0 : e.clientY - py0; // en el móvil el vertical es para seguir bajando por la página
+      px0 = e.clientX; py0 = e.clientY;
+      movido += Math.abs(dx) + Math.abs(dy);
+      ox += dx; oy += dy;
+      const ahora = performance.now();
+      const dt = Math.max(1, ahora - ult);
+      vx = (dx / dt) * 16; vy = (dy / dt) * 16;
+      ult = ahora;
+    });
+    const suelta = () => { arrastrando = false; vista.classList.remove('agarrado'); };
+    vista.addEventListener('pointerup', suelta);
+    vista.addEventListener('pointercancel', suelta);
+    // si se ha arrastrado, soltar no debe abrir el proyecto
+    vista.addEventListener('click', (e) => { if (movido > 6) { e.preventDefault(); e.stopPropagation(); } }, true);
+    pinta();
+  })();
 </script>
 
 </Base>
