@@ -22,6 +22,19 @@ const proyectos = await proyectosVisibles();
 // Secciones encendidas/apagadas desde el panel (las mismas casillas que tenía la portada anterior)
 const sec = g.secciones;
 
+// Tablón de acreditaciones: se colocan solas en huecos fijos (x e y en % del tablón, giro, tamaño).
+// Una acreditación enlaza a su proyecto solo si ese proyecto está publicado.
+const HUECOS = [
+  { x: 8, y: 7, r: -5, k: 1 }, { x: 31, y: 35, r: 4, k: 1.05 }, { x: 55, y: 5, r: -3, k: 1 },
+  { x: 76, y: 33, r: 5, k: 1.12 }, { x: 13, y: 57, r: 3, k: 0.95 }, { x: 50, y: 57, r: -6, k: 1 },
+  { x: 83, y: 3, r: 2, k: 0.95 }, { x: 74, y: 58, r: -2, k: 1 }, { x: 2, y: 33, r: 5, k: 0.9 },
+];
+const acreditaciones = (g.acreditaciones ?? []).map((a, i) => ({
+  ...a,
+  hueco: HUECOS[i % HUECOS.length],
+  href: a.proyecto && proyectos.some((p) => p.id === a.proyecto) ? `/proyectos/${a.proyecto}/` : null,
+}));
+
 const jsonLd = [
   negocioLocal(Astro.site!, {
     email: g.email,
@@ -334,6 +347,39 @@ const [cierre1, cierre2] = g.cierre.split('\n');
         {g.sobre_mi.stats.map((cifra) => (
           <div>{cifra.linea1}<br />{cifra.linea2}</div>
         ))}
+      </div>
+    </div>
+  </section>
+  )}
+
+  <!-- 1b · TABLÓN: las acreditaciones, sobre un tablón que se arrastra; cada una enlaza a su evento -->
+  {sec.tablon && acreditaciones.length > 0 && (
+  <section class="tablon reveal" aria-label="Acreditaciones y recuerdos">
+    <header class="tablon-cab">
+      <h2 class="lab-titulo">ACREDITACIONES</h2>
+      <p class="lab-sub">Las que se quedan colgadas en casa después de cada evento. Arrastra el tablón y pulsa una para ver ese trabajo.</p>
+    </header>
+    <div class="tablon-marco" data-tablon tabindex="0" aria-label="Tablón de acreditaciones, se arrastra o se mueve con las flechas">
+      <span class="tablon-pista" data-tablon-pista aria-hidden="true">ARRASTRA ✥</span>
+      <div class="tablon-lienzo" data-tablon-lienzo>
+        {acreditaciones.map((a) => {
+          const Tag = a.href ? 'a' : 'div';
+          return (
+            <Tag
+              class="acre"
+              href={a.href ?? undefined}
+              draggable="false"
+              style={`left:${a.hueco.x}%;top:${a.hueco.y}%;--r:${a.hueco.r}deg;--k:${a.hueco.k}`}
+            >
+              <img src={a.imagen} alt={`Acreditación: ${a.titulo}`} loading="lazy" decoding="async" draggable="false" />
+              <span class="acre-pie">
+                <b>{a.titulo}</b>
+                {a.meta && <i>{a.meta}</i>}
+                {a.href && <em>VER PROYECTO →</em>}
+              </span>
+            </Tag>
+          );
+        })}
       </div>
     </div>
   </section>
@@ -663,6 +709,81 @@ const [cierre1, cierre2] = g.cierre.split('\n');
     palabras.forEach((w) => w.classList.add('on'));
     document.querySelector('[data-proceso]')?.classList.add('visible');
   }
+</script>
+
+<script>
+  // Tablón de acreditaciones: se arrastra con ratón o dedo (con un poco de inercia) y con las flechas.
+  // El clic en una acreditación solo cuenta si no se ha arrastrado. Sin JS: el marco se desplaza con la barra.
+  (() => {
+    const marco = document.querySelector<HTMLElement>('[data-tablon]');
+    const lienzo = document.querySelector<HTMLElement>('[data-tablon-lienzo]');
+    if (!marco || !lienzo) return;
+    const quieto = document.documentElement.classList.contains('lab-quieto');
+    marco.classList.add('listo');
+    let x = 0, y = 0, minX = 0, minY = 0;
+    const poner = () => { lienzo.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; };
+    const limites = () => {
+      minX = Math.min(0, marco.clientWidth - lienzo.offsetWidth);
+      minY = Math.min(0, marco.clientHeight - lienzo.offsetHeight);
+      x = Math.min(0, Math.max(minX, x)); y = Math.min(0, Math.max(minY, y));
+      poner();
+    };
+    // Empieza centrado: así se ve que hay más a los lados
+    limites(); x = minX / 2; y = minY / 2; poner();
+    addEventListener('resize', limites);
+
+    let ini: { px: number; py: number; x: number; y: number } | null = null;
+    let arrastrando = false, movido = false, vx = 0, vy = 0, ult = 0, raf = 0;
+    const parar = () => { cancelAnimationFrame(raf); raf = 0; };
+
+    marco.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      parar();
+      ini = { px: e.clientX, py: e.clientY, x, y };
+      arrastrando = false; movido = false; vx = vy = 0; ult = e.timeStamp;
+    });
+    marco.addEventListener('pointermove', (e) => {
+      if (!ini) return;
+      const dx = e.clientX - ini.px, dy = e.clientY - ini.py;
+      if (!arrastrando) {
+        if (Math.hypot(dx, dy) < 6) return;
+        arrastrando = true; movido = true;
+        // solo ahora se captura el puntero: antes el clic no llegaría al enlace
+        try { marco.setPointerCapture(e.pointerId); } catch { /* sin captura */ }
+        marco.classList.add('agarrado');
+        document.querySelector('[data-tablon-pista]')?.classList.add('fuera');
+      }
+      const nx = Math.min(0, Math.max(minX, ini.x + dx)), ny = Math.min(0, Math.max(minY, ini.y + dy));
+      const dt = Math.max(1, e.timeStamp - ult); ult = e.timeStamp;
+      vx = (nx - x) / dt * 16; vy = (ny - y) / dt * 16;
+      x = nx; y = ny; poner();
+    });
+    const soltar = () => {
+      if (!ini) return;
+      ini = null;
+      marco.classList.remove('agarrado');
+      if (!arrastrando || quieto) { arrastrando = false; return; }
+      arrastrando = false;
+      const paso = () => {
+        vx *= 0.93; vy *= 0.93;
+        const nx = Math.min(0, Math.max(minX, x + vx)), ny = Math.min(0, Math.max(minY, y + vy));
+        if (nx === x) vx = 0; if (ny === y) vy = 0;
+        x = nx; y = ny; poner();
+        raf = Math.abs(vx) + Math.abs(vy) > 0.4 ? requestAnimationFrame(paso) : 0;
+      };
+      raf = requestAnimationFrame(paso);
+    };
+    marco.addEventListener('pointerup', soltar);
+    marco.addEventListener('pointercancel', soltar);
+    // si se ha arrastrado, el clic que sigue no debe abrir el enlace
+    marco.addEventListener('click', (e) => { if (movido) { e.preventDefault(); e.stopPropagation(); movido = false; } }, true);
+    marco.addEventListener('keydown', (e) => {
+      const m: Record<string, [number, number]> = { ArrowLeft: [160, 0], ArrowRight: [-160, 0], ArrowUp: [0, 120], ArrowDown: [0, -120] };
+      const d = m[e.key]; if (!d) return;
+      e.preventDefault();
+      x = Math.min(0, Math.max(minX, x + d[0])); y = Math.min(0, Math.max(minY, y + d[1])); poner();
+    });
+  })();
 </script>
 
 </Base>

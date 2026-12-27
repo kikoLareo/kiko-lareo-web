@@ -141,6 +141,70 @@ img.cab-slide.on { animation: cab-zoom 7s ease-out forwards; }
 .frase-w { opacity: 0.16; transition: opacity 0.35s ease; }
 .frase-w.on { opacity: 1; }
 
+/* ---- 1b · Tablón de acreditaciones (Sobre mí) ------------------------------ */
+
+.tablon { padding: clamp(50px, 9vh, 110px) 0 clamp(40px, 7vh, 90px); }
+.tablon-cab { padding: 0 clamp(20px, 6vw, 96px) clamp(18px, 3vh, 32px); }
+.tablon-marco {
+  --cw: 230px;
+  position: relative;
+  height: clamp(460px, 78svh, 760px);
+  overflow: auto; /* sin JS se desplaza con barras; con JS lo sustituye el arrastre */
+  background: var(--bloque);
+  color: var(--crema);
+  outline-offset: -3px;
+}
+.tablon-marco.listo { overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.tablon-marco.agarrado { cursor: grabbing; }
+.tablon-lienzo {
+  position: relative;
+  width: 1700px;
+  height: 1100px;
+  background-image: radial-gradient(rgba(242, 239, 232, 0.14) 1.4px, transparent 1.6px);
+  background-size: 30px 30px;
+  will-change: transform;
+}
+.acre {
+  position: absolute;
+  display: block;
+  width: calc(var(--cw) * var(--k, 1));
+  color: inherit;
+  text-decoration: none;
+  transform: rotate(var(--r, 0deg));
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+  will-change: transform;
+}
+.acre img { display: block; width: 100%; height: auto; pointer-events: none; -webkit-user-drag: none; }
+.acre-pie { display: flex; flex-direction: column; gap: 3px; padding: 4px 8px 0; }
+.acre-pie b { font-family: var(--display); font-weight: 600; font-size: 15px; letter-spacing: -0.01em; line-height: 1.15; }
+.acre-pie i { font-family: var(--mono); font-style: normal; font-size: 11px; letter-spacing: 0.04em; opacity: 0.7; }
+.acre-pie em { font-family: var(--mono); font-style: normal; font-size: 11px; letter-spacing: 0.06em; color: var(--rojo); margin-top: 3px; }
+a.acre:hover, a.acre:focus-visible { transform: rotate(0deg) translateY(-6px); outline: none; }
+a.acre:focus-visible .acre-pie b { text-decoration: underline; }
+.tablon-pista {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  left: 14px;
+  padding: 6px 10px;
+  background: var(--crema);
+  color: var(--negro);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+.tablon-pista.fuera { opacity: 0; }
+html:not(.js) .tablon-pista { display: none; }
+.lab-quieto .acre { transition: none; }
+@media (max-width: 700px) {
+  .tablon-marco { --cw: 172px; height: clamp(420px, 66svh, 600px); }
+  .tablon-lienzo { width: 1150px; height: 900px; }
+  .acre-pie b { font-size: 13px; }
+  .acre-pie i, .acre-pie em { font-size: 10px; }
+}
+
 /* ---- 2 · Lo que aporto: tarjetas colgadas de un hilo ---------------------- */
 
 .cuerda { position: relative; height: var(--alto, 300vh); }

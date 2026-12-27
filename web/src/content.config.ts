@@ -173,6 +173,7 @@ const paginas = defineCollection({
         aportes: z.boolean().default(true),
         clientes: z.boolean().default(true),
         marquesina: z.boolean().default(true),
+        tablon: z.boolean().default(true),
       })
       .default({}),
     hero_imagen: z.string().optional(),
@@ -204,6 +205,19 @@ const paginas = defineCollection({
       .array(z.object({ titulo: z.string(), texto: z.string() }))
       .default([]),
     aportes_cierre: z.string().default(''),
+    // Tablón de acreditaciones («Sobre mí»): las fotos recortadas de las credenciales,
+    // colocadas solas sobre un tablón que se arrastra. `proyecto` = slug del proyecto
+    // del evento (si lo hay, la acreditación enlaza a él).
+    acreditaciones: z
+      .array(
+        z.object({
+          imagen: z.string(),
+          titulo: z.string(),
+          meta: z.string().optional(),
+          proyecto: z.string().optional(),
+        }),
+      )
+      .default([]),
     // Cierre del pie: "¿ACABAMOS?\nO EMPEZAMOS ALGO."
     cierre: z.string().default('¿ACABAMOS?\nO EMPEZAMOS ALGO.'),
     // Datos identificativos para las páginas legales (Aviso Legal + Privacidad).

@@ -316,6 +316,7 @@ collections:
               - { name: aportes, label: "Puedo entrar en un proyecto para…", widget: boolean, default: true, required: false }
               - { name: clientes, label: "Han confiado en mí", widget: boolean, default: true, required: false }
               - { name: marquesina, label: "Marquesina (el texto que se desliza)", widget: boolean, default: true, required: false }
+              - { name: tablon, label: "Tablón de acreditaciones (recuerdos que se arrastran)", widget: boolean, default: true, required: false }
           - name: reel
             label: Reel
             widget: object
@@ -350,6 +351,25 @@ collections:
               - { name: titulo, label: "Verbo (ej: PENSARLO)", widget: string }
               - { name: texto, label: Explicación, widget: text }
           - { name: aportes_cierre, label: "Frase de cierre de la sección", widget: text, required: false, hint: "Ej: Puedo desarrollar personalmente una parte del proyecto o reunir a los perfiles necesarios para hacerlo realidad." }
+          - name: acreditaciones
+            label: "Tablón de acreditaciones (Sobre mí)"
+            widget: list
+            collapsed: true
+            summary: "{{fields.titulo}}"
+            hint: "Cada acreditación es una foto recortada de la credencial (sin fondo, mejor en PNG o WEBP) que aparece en el tablón que se arrastra. Si el evento tiene proyecto, la acreditación enlaza a él."
+            fields:
+              - { name: imagen, label: "Foto recortada de la acreditación", widget: image, hint: "Solo la tarjeta, sin el fondo. Si la subes sin recortar saldrá con el fondo de la foto." }
+              - { name: titulo, label: "Evento", widget: string, hint: "Corto. Ej: 120 aniversario del Depor" }
+              - { name: meta, label: "Lugar y fecha", widget: string, required: false, hint: "Solo datos reales. Ej: Riazor · 8 dic 2026" }
+              - name: proyecto
+                label: "Proyecto del evento (opcional)"
+                widget: relation
+                collection: proyectos
+                value_field: "{{slug}}"
+                search_fields: [titulo]
+                display_fields: [titulo]
+                required: false
+                hint: "Si lo eliges, al pulsar la acreditación se abre ese proyecto."
           - { name: cierre, label: "Frase final del pie (con salto de línea)", widget: text, hint: "Ej: ¿ACABAMOS? + salto de línea + O EMPEZAMOS ALGO." }
           - { name: clientes, label: Clientes, widget: list, field: { name: cliente, label: Cliente, widget: string } }
           - name: legal
